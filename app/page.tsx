@@ -17,6 +17,7 @@ import {
   Info,
   Link2,
   Check,
+  Activity,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import AnatomyScene, { type SceneTools, type Snapshot } from './scene';
@@ -27,6 +28,7 @@ import ThemePicker from './theme-picker';
 import type { DogPose } from './poses';
 import ExamStudy from './exam-study';
 import PracticalStudy from './practical-study';
+import Simulations from './simulations';
 import PrivateSession from './private-session';
 import { libraryEnabled, privateEdition } from './edition';
 // Private-only views are split out so the public demo bundle never contains them.
@@ -137,7 +139,7 @@ export default function Home() {
     [area, setArea] = useState('All regions'),
     [error, setError] = useState(''),
     [tab, setTab] = useState<
-      'explore' | 'study' | 'exam' | 'library' | 'practical' | 'dorn'
+      'explore' | 'study' | 'exam' | 'library' | 'practical' | 'dorn' | 'sims'
     >('explore'),
     [about, setAbout] = useState(false),
     [mobile, setMobile] = useState(false),
@@ -151,6 +153,7 @@ export default function Home() {
       setTab('library');
     else if (privateEdition && params.get('view') === 'dorn') setTab('dorn');
     else if (params.get('view') === 'practical') setTab('practical');
+    else if (params.get('view') === 'sims') setTab('sims');
     else if (params.get('view') === 'plan') {
       setExamTarget({ topic: 'anatomy', criterion: '', screen: 'plan' });
       setTab('exam');
@@ -760,6 +763,13 @@ export default function Home() {
             <Dog size={16} />
             {language === 'cs' ? 'Praxe' : 'Practical'}
           </button>
+          <button
+            className={tab === 'sims' ? 'active' : ''}
+            onClick={() => setTab('sims')}
+          >
+            <Activity size={16} />
+            {language === 'cs' ? 'Simulace' : 'Simulations'}
+          </button>
           {privateEdition && (
             <button
               className={tab === 'dorn' ? 'active' : ''}
@@ -842,6 +852,7 @@ export default function Home() {
           tab === 'dorn' ||
           tab === 'exam' ||
           tab === 'practical' ||
+          tab === 'sims' ||
           (tab === 'study' && challenge)
             ? { display: 'none' }
             : undefined
@@ -1473,6 +1484,7 @@ export default function Home() {
             tab !== 'dorn' &&
             tab !== 'exam' &&
             tab !== 'practical' &&
+            tab !== 'sims' &&
             !(tab === 'study' && challenge) &&
             !(compare && tab === 'explore') && (
               <AnatomyScene
@@ -2124,6 +2136,7 @@ export default function Home() {
           }}
         />
       )}
+      {tab === 'sims' && <Simulations language={language} />}
       {libraryEnabled && tab === 'library' && (
         <Suspense fallback={null}>
           <Library language={language} />

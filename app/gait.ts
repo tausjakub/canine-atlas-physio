@@ -170,6 +170,12 @@ const active = {
   },
 };
 export const limbs = ['LF', 'RF', 'LH', 'RH'] as const;
+// Whether a foot is on the ground at stride time t (0-1), for footfall diagrams.
+export const inStance = (
+  gait: GaitKind,
+  t: number,
+  limb: (typeof limbs)[number],
+) => (((t + gaits[gait].offsets[limb]) % 1) + 1) % 1 < gaits[gait].duty;
 type V2 = [number, number];
 // Limb geometry for foot placement: joint centres of the standing model
 // (x cranial, y dorsal), the trunk pivot and the body height used for lift.
