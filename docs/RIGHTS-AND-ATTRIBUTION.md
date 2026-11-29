@@ -23,6 +23,9 @@ Last reviewed: 2026-11-27. This is an engineering record, not legal advice.
 | Knee photo | `public/study/dog-knee-museum.jpg` | Museum of Veterinary Anatomy FMVZ USP / Wagner Souza e Silva. CC BY-SA 4.0 | demo + private | Attribution shown in-app; see ShareAlike note |
 | Numbered photo overlays | `app/study-visuals.tsx` | Adaptations of the two photos above, released CC BY-SA 4.0 | demo + private | ShareAlike applies to the overlay compositions |
 | Concept diagrams (10) | `app/study-visuals.tsx` | Original SVG | demo + private | Cleared (own work) |
+| Simulations and condition figures | `app/sim-kit.tsx`, `app/simulations.tsx`, `app/sim-clinical.tsx`, `app/condition-figures.tsx` | Original SVG drawn in code | demo + private | Cleared (own work) |
+| Condition article photos and radiographs (10) | `public/articles/*.webp`, listed in `app/condition-images.json` | Wikimedia Commons: Uwe Gille (elbow dysplasia, CC BY-SA 3.0); Corak80 (patellar luxation, periodontal disease, DCM radiograph, CC BY-SA 4.0); Joel Mills (GDV and osteosarcoma radiographs, CC BY-SA 3.0); Anja (brachycephalic skull, CC BY-SA 4.0); Pets Adviser (overweight pug, CC BY 2.0); Marek Ślusarczyk (senior Labrador, CC BY 3.0); Malinaccier (hip dysplasia stance, public domain). Resized and some cropped, converted to WebP; source page, author, licence and changes are in the JSON | demo + private | Attribution, licence link and changes shown under each image; ShareAlike applies to the CC BY-SA files as published (see below). `validate-sims.mjs` rejects any unlisted or non-free image |
+| Condition articles and clinical simulation text | `app/condition-data.ts`, `app/conditions-*.ts`, `app/sim-data-clinical.ts` | Original text with per-article references | demo + private | Needs instructor and veterinary review before sale |
 | Practical illustrations (3) | `public/study/practice/*.webp` | AI-generated (OpenAI), September 2026; see `public/study/practice/README.md` | demo + private | Check the generator's current commercial terms before sale |
 | Study notes, quizzes, lessons | `app/*-data.ts`, `app/study-data*.json` | Original text with per-item references; includes `app/study-notes.ts` and the cat/rabbit muscle cards generated from `scripts/species-study.mjs` and `scripts/blender/muscles_table.py` | demo + private | Needs instructor review (sales plan step 4); cat/rabbit cards also need veterinary-anatomist review (see `docs/species-asset-candidates.md`) |
 | Textbook PDFs (3 books, 69 sections) | `private-assets/library/` (ignored by Git) | User-supplied copyrighted books | **private only** | Never publish. Removed from Git tree on 2026-11-11; still present in history (see below) |
@@ -60,6 +63,12 @@ means regenerating the cat and rabbit meshes with `scripts/blender/` and
 - No additional restrictions (DRM or terms) may prevent re-use of those
   specific images. A login gate around the whole app is acceptable; do not
   claim exclusive rights over the photos.
+- The same applies to the CC BY-SA 3.0 and 4.0 condition-article images in
+  `public/articles/` (Gille, Mills, Corak80, Anja). Their resized and cropped
+  WebP versions are adaptations and stay under the original BY-SA licence;
+  credit, licence link and changes are shown under each image.
+- `hip-gait.webp` rests on the uploader's public-domain declaration on
+  Commons; replace it if a stronger basis is needed before sale.
 
 ## Book PDFs in Git history
 

@@ -3,11 +3,62 @@
 // cycle, breathing, spinal reflex arcs, the elbow lever and the stifle. Drawn
 // as illustrated SVG from simple formulas each frame; they show timing and
 // direction, not measured values.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pause, Play } from 'lucide-react';
 import type { Language } from './i18n';
 import { local } from './exam-data';
-import { simTopics, type SimId } from './sim-data';
+import { simTopics, type SimGroup, type SimId } from './sim-data';
+import Conditions, { writeUrl } from './conditions';
+import { conditions } from './condition-data';
+import {
+  AgeingSim,
+  DiscSim,
+  FractureSim,
+  GdvSim,
+  HipSim,
+  MmvdSim,
+  PatellaSim,
+  WeightSim,
+} from './sim-clinical';
+import {
+  BLUE,
+  BONE,
+  BONE_EDGE,
+  CART,
+  FUR,
+  FUR_FAR,
+  MINT,
+  MUTED,
+  NERVE,
+  ORANGE,
+  RED,
+  TENDON,
+  VEIN,
+  add,
+  bump,
+  cardiac,
+  clamp,
+  deg,
+  ease,
+  f,
+  line,
+  mirrored,
+  mul,
+  rot,
+  smooth,
+  sub,
+  useClock,
+  Belly,
+  Bones,
+  Callout,
+  Chart,
+  Defs,
+  Figure,
+  HeartDrawing,
+  Panel,
+  type E,
+  type P,
+} from './sim-kit';
 import {
   gaitFrame,
   gaitPeriod,
@@ -18,485 +69,7 @@ import {
   type GaitRig,
 } from './gait';
 
-type E = (en: string, cs: string) => string;
-type P = [number, number];
 type Limb = (typeof limbs)[number];
-
-// Palette: illustration colours that read on dark and light themes.
-const BLUE = '#4f9be0',
-  ORANGE = '#e8894a',
-  RED = '#d9473f',
-  VEIN = '#4a63c9',
-  MINT = '#3fc1a5',
-  BONE = '#e9ddc2',
-  BONE_EDGE = '#8a7a5c',
-  TENDON = '#efe7d2',
-  NERVE = '#f0c75e',
-  CART = '#8ec5dc',
-  FUR = '#bf9366',
-  FUR_FAR = '#86643f',
-  MUTED = 'var(--muted, #8fa1b0)';
-const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
-const ease = (u: number) => 0.5 - 0.5 * Math.cos(Math.PI * clamp(u));
-const bump = (x: number, c: number, w: number) =>
-  Math.exp(-(((x - c) / w) ** 2));
-const deg = (d: number) => (d * Math.PI) / 180;
-const add = (a: P, b: P): P => [a[0] + b[0], a[1] + b[1]];
-const sub = (a: P, b: P): P => [a[0] - b[0], a[1] - b[1]];
-const mul = (a: P, k: number): P => [a[0] * k, a[1] * k];
-const rot = (p: P, a: number): P => [
-  p[0] * Math.cos(a) - p[1] * Math.sin(a),
-  p[0] * Math.sin(a) + p[1] * Math.cos(a),
-];
-const f = (p: P) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`;
-const line = (pts: P[]) => pts.map(f).join(' ');
-
-// Smooth path through points (Catmull-Rom as cubic Beziers).
-function smooth(pts: P[], closed = true) {
-  const n = pts.length,
-    get = (i: number) =>
-      pts[closed ? (i + n) % n : Math.min(n - 1, Math.max(0, i))];
-  let d = `M${f(pts[0])}`;
-  for (let i = 0; i < (closed ? n : n - 1); i++) {
-    const [p0, p1, p2, p3] = [get(i - 1), get(i), get(i + 1), get(i + 2)];
-    const c1 = add(p1, mul(sub(p2, p0), 1 / 6)),
-      c2 = sub(p2, mul(sub(p3, p1), 1 / 6));
-    d += ` C${f(c1)} ${f(c2)} ${f(p2)}`;
-  }
-  return closed ? d + 'Z' : d;
-}
-// Mirror half an outline (x or y flipped) into a closed shape about `c`.
-const mirrored = (half: P[], c: P, axis: 'x' | 'y') =>
-  smooth(
-    [
-      ...half,
-      ...half
-        .slice(1, -1)
-        .reverse()
-        .map(([x, y]) => (axis === 'x' ? [-x, y] : [x, -y]) as P),
-    ].map((p) => add(c, p)),
-  );
-
-// Seconds of animation time; advances while playing, scaled by speed.
-function useClock(playing: boolean, speed: number) {
-  const [t, setT] = useState(0);
-  const ref = useRef({ speed, t: 0 });
-  useEffect(() => {
-    ref.current.speed = speed;
-  }, [speed]);
-  useEffect(() => {
-    if (!playing) return;
-    let last = performance.now(),
-      id = 0;
-    const tick = (now: number) => {
-      ref.current.t += (Math.min(100, now - last) / 1000) * ref.current.speed;
-      last = now;
-      setT(ref.current.t);
-      id = requestAnimationFrame(tick);
-    };
-    id = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(id);
-  }, [playing]);
-  return t;
-}
-
-// Gradients, patterns, markers and filters shared by every figure.
-function Defs() {
-  const lin = (id: string, a: string, b: string, vertical = true) => (
-    <linearGradient
-      id={id}
-      x1="0"
-      y1="0"
-      x2={vertical ? '0' : '1'}
-      y2={vertical ? '1' : '0'}
-    >
-      <stop offset="0" stopColor={a} />
-      <stop offset="1" stopColor={b} />
-    </linearGradient>
-  );
-  return (
-    <svg
-      width="0"
-      height="0"
-      aria-hidden="true"
-      style={{ position: 'absolute' }}
-    >
-      <defs>
-        {lin('sim-g-muscle', '#d6655a', '#8e2f2a')}
-        {lin('sim-g-bone', '#f6eedb', '#d3c29d')}
-        {lin('sim-g-fur', '#d2a676', '#9a7146')}
-        {lin('sim-g-liver', '#a14a36', '#6e2a1f')}
-        {lin('sim-g-art', '#e86a5f', '#a8282a')}
-        {lin('sim-g-ven', '#7189e2', '#34489c')}
-        {lin('sim-g-myo', '#c75a50', '#7f2a26')}
-        {lin('sim-g-cord', '#f7efd2', '#dccb92', false)}
-        <radialGradient id="sim-g-lung" cx="0.4" cy="0.4" r="0.7">
-          <stop offset="0" stopColor="#f6c4c6" />
-          <stop offset="1" stopColor="#cf7f87" />
-        </radialGradient>
-        <pattern
-          id="sim-p-fibres"
-          width="6"
-          height="6"
-          patternUnits="userSpaceOnUse"
-          patternTransform="rotate(20)"
-        >
-          <line
-            x1="0"
-            y1="0"
-            x2="0"
-            y2="6"
-            stroke="#5e1d1a"
-            strokeOpacity="0.35"
-            strokeWidth="1.2"
-          />
-        </pattern>
-        <filter id="sim-f-shadow" x="-20%" y="-20%" width="140%" height="140%">
-          <feDropShadow dx="0" dy="2" stdDeviation="2" floodOpacity="0.35" />
-        </filter>
-        <filter id="sim-f-glow" x="-50%" y="-50%" width="200%" height="200%">
-          <feGaussianBlur stdDeviation="3" result="b" />
-          <feMerge>
-            <feMergeNode in="b" />
-            <feMergeNode in="SourceGraphic" />
-          </feMerge>
-        </filter>
-        {(
-          [
-            ['o', ORANGE],
-            ['b', BLUE],
-            ['r', RED],
-          ] as const
-        ).map(([k, c]) => (
-          <marker
-            key={k}
-            id={`sim-m-${k}`}
-            viewBox="0 0 10 10"
-            refX={7}
-            refY={5}
-            markerWidth={4.5}
-            markerHeight={4.5}
-            orient="auto-start-reverse"
-          >
-            <path d="M0,0 L10,5 L0,10 Z" fill={c} />
-          </marker>
-        ))}
-      </defs>
-    </svg>
-  );
-}
-
-function Figure({
-  label,
-  h = 400,
-  children,
-}: {
-  label: string;
-  h?: number;
-  children: ReactNode;
-}) {
-  return (
-    <svg
-      className="sim-figure"
-      viewBox={`0 0 640 ${h}`}
-      role="img"
-      aria-label={label}
-    >
-      {children}
-    </svg>
-  );
-}
-type Box = { x: number; y: number; w: number; h: number };
-const Panel = ({ box, title }: { box: Box; title?: string }) => (
-  <>
-    <rect
-      className="sim-panel"
-      x={box.x}
-      y={box.y}
-      width={box.w}
-      height={box.h}
-      rx={10}
-    />
-    {title && (
-      <text className="sim-title" x={box.x + 12} y={box.y + 18}>
-        {title}
-      </text>
-    )}
-  </>
-);
-// Text label with a thin leader line to the structure it names.
-const Callout = ({
-  at,
-  to,
-  text,
-  anchor,
-}: {
-  at: P;
-  to: P;
-  text: string;
-  anchor?: 'start' | 'end';
-}) => (
-  <CalloutBody
-    at={at}
-    to={to}
-    text={text}
-    anchor={anchor ?? (to[0] < at[0] ? 'start' : 'end')}
-  />
-);
-const CalloutBody = ({
-  at,
-  to,
-  text,
-  anchor,
-}: {
-  at: P;
-  to: P;
-  text: string;
-  anchor: 'start' | 'end';
-}) => (
-  <g className="sim-callout">
-    <line x1={at[0]} y1={at[1]} x2={to[0]} y2={to[1]} />
-    <circle cx={to[0]} cy={to[1]} r={2.2} />
-    <text
-      x={at[0] + (anchor === 'end' ? -4 : 4)}
-      y={at[1] + 4}
-      textAnchor={anchor}
-    >
-      {text}
-    </text>
-  </g>
-);
-
-type Series = {
-  f: (x: number) => number;
-  color: string;
-  label?: string;
-  width?: number;
-  n?: number;
-};
-function curve(
-  fn: (x: number) => number,
-  [x0, x1]: P,
-  [lo, hi]: P,
-  box: Box,
-  n = 240,
-) {
-  const pts: string[] = [];
-  for (let i = 0; i <= n; i++) {
-    const x = x0 + ((x1 - x0) * i) / n;
-    const y = box.y + box.h - ((clamp(fn(x), lo, hi) - lo) / (hi - lo)) * box.h;
-    pts.push(`${(box.x + (box.w * i) / n).toFixed(1)},${y.toFixed(1)}`);
-  }
-  return pts.join(' ');
-}
-// Plot panel: grid, ticks, legend, shaded bands, cursor with value dots.
-function Chart({
-  box,
-  title,
-  range: [lo, hi],
-  span: [x0, x1],
-  ticks,
-  series,
-  cursor,
-  bands = [],
-  children,
-}: {
-  box: Box;
-  title: string;
-  range: P;
-  span: P;
-  ticks?: number[];
-  series: Series[];
-  cursor?: number;
-  bands?: { from: number; to: number; fill: string }[];
-  children?: ReactNode;
-}) {
-  const inner = {
-    x: box.x + (ticks ? 36 : 12),
-    y: box.y + 26,
-    w: box.w - (ticks ? 46 : 24),
-    h: box.h - 34,
-  };
-  const X = (s: number) => inner.x + ((s - x0) / (x1 - x0)) * inner.w,
-    Y = (v: number) =>
-      inner.y + inner.h - ((clamp(v, lo, hi) - lo) / (hi - lo)) * inner.h;
-  const labelled = series.filter((s) => s.label).reverse();
-  const legend = labelled.map((s, i) => {
-    const right =
-      box.x +
-      box.w -
-      6 -
-      labelled
-        .slice(0, i + 1)
-        .reduce((w, x) => w + x.label!.length * 6.2 + 20, 0);
-    return (
-      <g key={s.label}>
-        <rect
-          x={right}
-          y={box.y + 11}
-          width={10}
-          height={4}
-          rx={2}
-          fill={s.color}
-        />
-        <text className="sim-tick" x={right + 13} y={box.y + 17}>
-          {s.label}
-        </text>
-      </g>
-    );
-  });
-  return (
-    <g>
-      <Panel box={box} title={title} />
-      {legend}
-      {bands.map((b, i) => (
-        <rect
-          key={i}
-          x={X(Math.max(x0, b.from))}
-          y={inner.y}
-          width={Math.max(0, X(Math.min(x1, b.to)) - X(Math.max(x0, b.from)))}
-          height={inner.h}
-          fill={b.fill}
-          opacity={0.16}
-        />
-      ))}
-      {(ticks ?? [lo, hi]).map((v) => (
-        <g key={v}>
-          <line
-            className="sim-grid"
-            x1={inner.x}
-            x2={inner.x + inner.w}
-            y1={Y(v)}
-            y2={Y(v)}
-          />
-          {ticks && (
-            <text
-              className="sim-tick"
-              x={inner.x - 6}
-              y={Y(v) + 3}
-              textAnchor="end"
-            >
-              {v}
-            </text>
-          )}
-        </g>
-      ))}
-      {series.map((s, i) => (
-        <polyline
-          key={i}
-          points={curve(s.f, [x0, x1], [lo, hi], inner, s.n)}
-          fill="none"
-          stroke={s.color}
-          strokeWidth={s.width ?? 2}
-          strokeLinejoin="round"
-        />
-      ))}
-      {children}
-      {cursor != null && (
-        <>
-          <line
-            className="sim-cursor"
-            x1={X(cursor)}
-            x2={X(cursor)}
-            y1={inner.y - 4}
-            y2={inner.y + inner.h + 2}
-          />
-          {series.map((s, i) => (
-            <circle
-              key={i}
-              cx={X(cursor)}
-              cy={Y(s.f(cursor))}
-              r={3.8}
-              fill={s.color}
-              className="sim-dotring"
-            />
-          ))}
-        </>
-      )}
-    </g>
-  );
-}
-// Bones: all outlines first, then all fills, so overlapping parts merge.
-type Seg = { a: P; b: P; w: number };
-function Bones({
-  segs = [],
-  shapes = [],
-}: {
-  segs?: Seg[];
-  shapes?: ReactNode[];
-}) {
-  const lines = (stroke: string, extra: number) =>
-    segs.map((s, i) => (
-      <line
-        key={i}
-        x1={s.a[0]}
-        y1={s.a[1]}
-        x2={s.b[0]}
-        y2={s.b[1]}
-        stroke={stroke}
-        strokeWidth={s.w + extra}
-        strokeLinecap="round"
-      />
-    ));
-  return (
-    <g filter="url(#sim-f-shadow)">
-      <g
-        stroke={BONE_EDGE}
-        strokeWidth={4}
-        fill={BONE_EDGE}
-        strokeLinejoin="round"
-      >
-        {shapes}
-      </g>
-      {lines(BONE_EDGE, 4)}
-      <g fill="url(#sim-g-bone)" stroke="none">
-        {shapes}
-      </g>
-      {lines(BONE, 0)}
-    </g>
-  );
-}
-// Muscle belly between two points, bulging by about `w` on each side.
-function Belly({
-  a,
-  b,
-  w,
-  bias = 0.5,
-}: {
-  a: P;
-  b: P;
-  w: number;
-  bias?: number;
-}) {
-  const d = sub(b, a),
-    len = Math.hypot(...d) || 1,
-    n: P = [-d[1] / len, d[0] / len];
-  const at = (k: number, s: number) => add(add(a, mul(d, k)), mul(n, s));
-  const up = 0.5 + bias,
-    down = 1.5 - bias;
-  const path = smooth([
-    a,
-    at(0.25, w * 0.75 * up),
-    at(0.5, w * up),
-    at(0.78, w * 0.6 * up),
-    b,
-    at(0.78, -w * 0.6 * down),
-    at(0.5, -w * down),
-    at(0.25, -w * 0.75 * down),
-  ]);
-  return (
-    <g filter="url(#sim-f-shadow)">
-      <path
-        d={path}
-        fill="url(#sim-g-muscle)"
-        stroke="#6e221e"
-        strokeWidth={1.2}
-      />
-      <path d={path} fill="url(#sim-p-fibres)" />
-    </g>
-  );
-}
-
 // ---------------------------------------------------------------- gait
 const gaitNames: Record<GaitKind, [string, string]> = {
   walk: ['Walk', 'Chůze'],
@@ -885,228 +458,6 @@ function GaitSim({ t, e, cs }: { t: number; e: E; cs: boolean }) {
   );
 }
 
-// ---------------------------------------------------------------- heart
-// Left heart pressures (mmHg, schematic), ECG and sounds for a cycle of
-// length T starting at the R wave.
-function cardiac(hr: number) {
-  const T = 60 / hr,
-    ivc = 0.04,
-    ts = 0.18 + 0.12 * T, // end of ejection
-    ivr = 0.06;
-  const lvEject = (u: number) =>
-    78 + (42 * Math.sin(0.8 * Math.PI * u)) / Math.sin(0.4 * Math.PI);
-  const endEject = lvEject(1);
-  const lv = (x: number) => {
-    if (x < ivc) return 8 + 72 * (x / ivc) ** 1.6;
-    if (x < ts) return lvEject((x - ivc) / (ts - ivc)) + 2;
-    if (x < ts + ivr)
-      return 5 + (endEject + 2 - 5) * (1 - ease((x - ts) / ivr));
-    return (
-      5 +
-      2 * clamp((x - ts - ivr) / (T - ts - ivr)) +
-      4 * bump(x, T - 0.06, 0.035)
-    );
-  };
-  const ao = (x: number) => {
-    if (x < ivc) return 80;
-    if (x < ts) return Math.max(80, lv(x) - 2);
-    const d = (x - ts) / (T - ts);
-    return (
-      80 +
-      (endEject - 80) * (1 - d) ** 1.3 -
-      6 * bump(x, ts + 0.012, 0.008) +
-      3 * bump(x, ts + 0.03, 0.012)
-    );
-  };
-  const la = (x: number) =>
-    6 +
-    4 * bump(x, T - 0.07, 0.03) +
-    2 * bump(x, ivc, 0.015) +
-    5 *
-      clamp((x - ivc) / (ts + ivr - ivc)) *
-      (x < ts + ivr ? 1 : Math.exp(-(x - ts - ivr) / 0.05));
-  const ecg = (x: number) => {
-    const r = x > T / 2 ? x - T : x; // QRS sits on the cycle boundary
-    return (
-      0.15 * bump(x, T - 0.13, 0.02) -
-      0.12 * bump(r, -0.018, 0.006) +
-      bump(r, 0, 0.007) -
-      0.25 * bump(r, 0.018, 0.006) +
-      0.3 * bump(x, ts - 0.05, 0.03)
-    );
-  };
-  const pcg = (x: number) =>
-    bump(x, 0.025, 0.016) * Math.sin(2 * Math.PI * 45 * x) +
-    0.75 * bump(x, ts + 0.015, 0.011) * Math.sin(2 * Math.PI * 62 * x);
-  // Ventricular volume 0-1: full at end diastole.
-  const vol = (x: number) =>
-    x < ivc
-      ? 1
-      : x < ts
-        ? 1 - 0.62 * ease((x - ivc) / (ts - ivc))
-        : x < ts + ivr
-          ? 0.38
-          : 0.38 +
-            0.52 * ease((x - ts - ivr) / (T - ts - ivr - 0.1)) +
-            0.1 * clamp((x - (T - 0.1)) / 0.08);
-  const phase = (x: number): [string, string] =>
-    x < ivc
-      ? ['Isovolumetric contraction', 'Izovolumická kontrakce']
-      : x < ts
-        ? ['Ejection', 'Ejekce']
-        : x < ts + ivr
-          ? ['Isovolumetric relaxation', 'Izovolumická relaxace']
-          : x > T - 0.1
-            ? ['Atrial contraction', 'Stah síní']
-            : ['Ventricular filling', 'Plnění komor'];
-  return { T, ivc, ts, ivr, lv, ao, la, ecg, pcg, vol, phase };
-}
-// Four-chamber heart; the viewer's left is the animal's right heart.
-function HeartDrawing({
-  x,
-  c,
-  t,
-}: {
-  x: number;
-  c: ReturnType<typeof cardiac>;
-  t: number;
-}) {
-  const v = c.vol(x),
-    kick = bump(x, c.T - 0.06, 0.035),
-    av = x > c.ts + c.ivr, // AV valves open
-    sl = x > c.ivc && x < c.ts; // semilunar valves open
-  const sv = 0.72 + 0.28 * v,
-    sa = 1.04 - 0.16 * kick - (av ? 0.08 * (1 - v) : -0.04);
-  const scale = (pts: P[], k: number) => {
-    const m = mul(
-      pts.reduce((a, b) => add(a, b), [0, 0] as P),
-      1 / pts.length,
-    );
-    return pts.map((p) => add(m, mul(sub(p, m), k)));
-  };
-  const RV: P[] = [
-    [34, 112],
-    [84, 108],
-    [92, 150],
-    [98, 196],
-    [62, 168],
-    [36, 138],
-  ];
-  const LV: P[] = [
-    [106, 108],
-    [166, 108],
-    [172, 148],
-    [140, 210],
-    [112, 172],
-    [102, 136],
-  ];
-  const outer: P[] = [
-    [24, 70],
-    [60, 30],
-    [140, 26],
-    [188, 60],
-    [192, 120],
-    [176, 176],
-    [138, 232],
-    [100, 214],
-    [44, 170],
-    [20, 120],
-  ];
-  const flow = -((t * 120) % 24);
-  const leaflets = (l: number, r: number, open: boolean) => {
-    const m = (l + r) / 2;
-    return (
-      <g stroke={TENDON} strokeWidth={3.5} strokeLinecap="round">
-        <line x1={l} y1={104} x2={open ? l + 8 : m - 1} y2={open ? 128 : 108} />
-        <line x1={r} y1={104} x2={open ? r - 8 : m + 1} y2={open ? 128 : 108} />
-      </g>
-    );
-  };
-  const vessels = ['M120,60 C116,0 182,-4 186,40', 'M92,66 C92,10 56,4 40,20'];
-  return (
-    <g>
-      <path
-        d={vessels[0]}
-        fill="none"
-        stroke="url(#sim-g-art)"
-        strokeWidth={18}
-        strokeLinecap="round"
-      />
-      <path
-        d={vessels[1]}
-        fill="none"
-        stroke="url(#sim-g-ven)"
-        strokeWidth={15}
-        strokeLinecap="round"
-      />
-      {sl &&
-        vessels.map((d) => (
-          <path
-            key={d}
-            d={d}
-            fill="none"
-            stroke="#fff"
-            strokeOpacity={0.6}
-            strokeWidth={3}
-            strokeDasharray="6 18"
-            strokeDashoffset={flow}
-          />
-        ))}
-      <path
-        d={smooth(outer)}
-        fill="url(#sim-g-myo)"
-        stroke="#5e1d1a"
-        strokeWidth={1.5}
-        filter="url(#sim-f-shadow)"
-      />
-      <path d={smooth(outer)} fill="url(#sim-p-fibres)" opacity={0.5} />
-      <ellipse
-        cx={62}
-        cy={72}
-        rx={30 * sa}
-        ry={28 * sa}
-        fill="url(#sim-g-ven)"
-      />
-      <ellipse
-        cx={142}
-        cy={66}
-        rx={30 * sa}
-        ry={25 * sa}
-        fill="url(#sim-g-art)"
-      />
-      <path d={smooth(scale(RV, sv))} fill="url(#sim-g-ven)" />
-      <path d={smooth(scale(LV, sv))} fill="url(#sim-g-art)" />
-      {leaflets(40, 86, av)}
-      {leaflets(108, 166, av)}
-      {av && (
-        <g
-          stroke="#fff"
-          strokeOpacity={0.7}
-          strokeWidth={2.5}
-          strokeDasharray="5 10"
-          strokeDashoffset={flow}
-        >
-          <line x1={62} y1={80} x2={64} y2={150} />
-          <line x1={138} y1={76} x2={136} y2={156} />
-        </g>
-      )}
-      <g className="sim-on-dark" textAnchor="middle">
-        <text x={62} y={76}>
-          RA
-        </text>
-        <text x={142} y={70}>
-          LA
-        </text>
-        <text x={64} y={152}>
-          RV
-        </text>
-        <text x={138} y={158}>
-          LV
-        </text>
-      </g>
-    </g>
-  );
-}
 function HeartSim({ t, e, cs }: { t: number; e: E; cs: boolean }) {
   const [hr, setHr] = useState(90);
   const c = cardiac(hr);
@@ -2868,13 +2219,26 @@ function StifleSim({ t, e }: { t: number; e: E }) {
 export default function Simulations({
   language,
   initial = 'gait',
+  condition,
 }: {
   language: Language;
   initial?: SimId;
+  /** Condition article to open (otherwise read from ?c=). */
+  condition?: string;
 }) {
   const cs = language === 'cs';
   const e: E = (en, c) => (cs ? c : en);
   const [active, setActive] = useState<SimId>(initial);
+  const [opened] = useState(
+    () =>
+      condition ??
+      (typeof window === 'undefined'
+        ? undefined
+        : (new URLSearchParams(window.location.search).get('c') ?? undefined)),
+  );
+  const [mode, setMode] = useState<'sims' | 'conditions'>(
+    opened ? 'conditions' : 'sims',
+  );
   // Start paused for users who ask for reduced motion.
   const [playing, setPlaying] = useState(
     () =>
@@ -2885,6 +2249,15 @@ export default function Simulations({
   const t = useClock(playing, speed);
   const topic = simTopics.find((x) => x.id === active)!;
   const props = { t, e, cs };
+  const more = { ...props, playing, onManual: () => setPlaying(false) };
+  const groups: [SimGroup, string][] = [
+    [
+      'physiology',
+      e('Physiology and biomechanics', 'Fyziologie a biomechanika'),
+    ],
+    ['ageing', e('Ageing and body weight', 'Stárnutí a hmotnost')],
+    ['clinical', e('Diseases and injuries', 'Nemoci a úrazy')],
+  ];
   return (
     <section
       className="practical-page sim-page"
@@ -2900,96 +2273,155 @@ export default function Simulations({
       <h1>{e('Simulations', 'Simulace')}</h1>
       <p className="muted">
         {e(
-          'Schematic models of physiology and biomechanics for veterinary and physiotherapy students. They show timing and direction, not measured values, reference ranges or treatment guidance.',
-          'Schematické modely fyziologie a biomechaniky pro studenty veterinární medicíny a fyzioterapie. Ukazují časování a směr, nikoli naměřené hodnoty, referenční rozmezí ani léčebné postupy.',
+          'Schematic models of physiology, ageing, body weight, diseases and injuries, and an illustrated reference of common conditions, for veterinary and physiotherapy students. They show anatomy, timing and direction, not measured values, reference ranges, diagnosis or treatment guidance.',
+          'Schematické modely fyziologie, stárnutí, hmotnosti, nemocí a úrazů a ilustrovaný přehled častých onemocnění pro studenty veterinární medicíny a fyzioterapie. Ukazují anatomii, časování a směr, nikoli naměřené hodnoty, referenční rozmezí, diagnostiku ani léčebné postupy.',
         )}
       </p>
-      <nav className="further-menu" aria-label={e('Simulations', 'Simulace')}>
-        {simTopics.map((x, i) => (
-          <button
-            key={x.id}
-            aria-current={active === x.id ? 'page' : undefined}
-            onClick={() => setActive(x.id)}
+      <div
+        className="sim-options sim-mode"
+        role="group"
+        aria-label={e('Section', 'Část')}
+      >
+        <button
+          aria-pressed={mode === 'sims'}
+          onClick={() => {
+            setMode('sims');
+            writeUrl(null);
+          }}
+        >
+          {e('Simulations', 'Simulace')} ({simTopics.length})
+        </button>
+        <button
+          aria-pressed={mode === 'conditions'}
+          onClick={() => setMode('conditions')}
+        >
+          {e('Diseases and injuries', 'Nemoci a úrazy')} ({conditions.length})
+        </button>
+      </div>
+      {mode === 'conditions' ? (
+        <Conditions
+          language={language}
+          e={e}
+          initial={opened}
+          onSim={(id) => {
+            setActive(id);
+            setMode('sims');
+            writeUrl(null);
+            window.scrollTo?.({ top: 0 });
+          }}
+        />
+      ) : (
+        <>
+          <nav
+            className="further-menu"
+            aria-label={e('Simulations', 'Simulace')}
           >
-            <span>{String(i + 1).padStart(2, '0')}</span>
-            {local(x.title, language)}
-          </button>
-        ))}
-      </nav>
-      <article key={active}>
-        <h2>{local(topic.title, language)}</h2>
-        <p className="further-lead">{local(topic.intro, language)}</p>
-        <div className="sim-stage">
-          <div className="sim-transport">
-            <button
-              className="sim-play"
-              onClick={() => setPlaying((p) => !p)}
-              aria-label={
-                playing ? e('Pause', 'Pozastavit') : e('Play', 'Přehrát')
-              }
-            >
-              {playing ? <Pause size={16} /> : <Play size={16} />}
-              {playing ? e('Pause', 'Pozastavit') : e('Play', 'Přehrát')}
-            </button>
-            <div
-              className="sim-speed"
-              role="group"
-              aria-label={e('Speed', 'Rychlost')}
-            >
-              {[0.25, 0.5, 1, 1.5].map((s) => (
-                <button
-                  key={s}
-                  aria-pressed={speed === s}
-                  onClick={() => setSpeed(s)}
-                >
-                  {s}×
-                </button>
-              ))}
-            </div>
-          </div>
-          {active === 'gait' && <GaitSim {...props} />}
-          {active === 'heart' && <HeartSim {...props} />}
-          {active === 'breath' && <BreathSim {...props} />}
-          {active === 'reflex' && <ReflexSim {...props} />}
-          {active === 'lever' && (
-            <LeverSim
-              {...props}
-              playing={playing}
-              onManual={() => setPlaying(false)}
-            />
-          )}
-          {active === 'stifle' && <StifleSim {...props} />}
-        </div>
-        {topic.sections.map((section, i) => (
-          <section className="theory-unit" key={i}>
-            <h3>{local(section.title, language)}</h3>
-            <p>{local(section.text, language)}</p>
-          </section>
-        ))}
-        <section className="exam-recall">
-          <h3>{e('Answer before revealing', 'Odpovězte před odhalením')}</h3>
-          {topic.quiz.map((q, i) => (
-            <details key={i}>
-              <summary>{local(q.question, language)}</summary>
-              <p>{local(q.answer, language)}</p>
-            </details>
-          ))}
-        </section>
-        <aside className="theory-example">
-          <h3>{e('Further reading', 'Další studium')}</h3>
-          <ul>
-            {topic.reading.map((r) => (
-              <li key={r}>{r}</li>
+            {groups.map(([g, label]) => (
+              <div className="sim-group" key={g}>
+                <h2 className="sim-group-title">{label}</h2>
+                {simTopics
+                  .filter((x) => x.group === g)
+                  .map((x) => (
+                    <button
+                      key={x.id}
+                      aria-current={active === x.id ? 'page' : undefined}
+                      onClick={() => setActive(x.id)}
+                    >
+                      <span>
+                        {String(simTopics.indexOf(x) + 1).padStart(2, '0')}
+                      </span>
+                      {local(x.title, language)}
+                    </button>
+                  ))}
+              </div>
             ))}
-          </ul>
-        </aside>
-        <p className="scope-note">
-          {e(
-            'Original schematic models; not independently peer reviewed. Clinical skills are learned under veterinary supervision.',
-            'Vlastní schematické modely; neprošly nezávislou odbornou recenzí. Klinické dovednosti se učí pod vedením veterinárního lékaře.',
-          )}
-        </p>
-      </article>
+          </nav>
+          <article key={active}>
+            <h2>{local(topic.title, language)}</h2>
+            <p className="further-lead">{local(topic.intro, language)}</p>
+            <div className="sim-stage">
+              <div className="sim-transport">
+                <button
+                  className="sim-play"
+                  onClick={() => setPlaying((p) => !p)}
+                  aria-label={
+                    playing ? e('Pause', 'Pozastavit') : e('Play', 'Přehrát')
+                  }
+                >
+                  {playing ? <Pause size={16} /> : <Play size={16} />}
+                  {playing ? e('Pause', 'Pozastavit') : e('Play', 'Přehrát')}
+                </button>
+                <div
+                  className="sim-speed"
+                  role="group"
+                  aria-label={e('Speed', 'Rychlost')}
+                >
+                  {[0.25, 0.5, 1, 1.5].map((s) => (
+                    <button
+                      key={s}
+                      aria-pressed={speed === s}
+                      onClick={() => setSpeed(s)}
+                    >
+                      {s}×
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {active === 'gait' && <GaitSim {...props} />}
+              {active === 'heart' && <HeartSim {...props} />}
+              {active === 'breath' && <BreathSim {...props} />}
+              {active === 'reflex' && <ReflexSim {...props} />}
+              {active === 'lever' && (
+                <LeverSim
+                  {...props}
+                  playing={playing}
+                  onManual={() => setPlaying(false)}
+                />
+              )}
+              {active === 'stifle' && <StifleSim {...props} />}
+              {active === 'ageing' && <AgeingSim {...more} />}
+              {active === 'weight' && <WeightSim {...more} />}
+              {active === 'hip' && <HipSim {...more} />}
+              {active === 'disc' && <DiscSim {...more} />}
+              {active === 'patella' && <PatellaSim {...more} />}
+              {active === 'gdv' && <GdvSim {...more} />}
+              {active === 'mmvd' && <MmvdSim {...more} />}
+              {active === 'fracture' && <FractureSim {...more} />}
+            </div>
+            {topic.sections.map((section, i) => (
+              <section className="theory-unit" key={i}>
+                <h3>{local(section.title, language)}</h3>
+                <p>{local(section.text, language)}</p>
+              </section>
+            ))}
+            <section className="exam-recall">
+              <h3>
+                {e('Answer before revealing', 'Odpovězte před odhalením')}
+              </h3>
+              {topic.quiz.map((q, i) => (
+                <details key={i}>
+                  <summary>{local(q.question, language)}</summary>
+                  <p>{local(q.answer, language)}</p>
+                </details>
+              ))}
+            </section>
+            <aside className="theory-example">
+              <h3>{e('Further reading', 'Další studium')}</h3>
+              <ul>
+                {topic.reading.map((r) => (
+                  <li key={r}>{r}</li>
+                ))}
+              </ul>
+            </aside>
+            <p className="scope-note">
+              {e(
+                'Original schematic models; not independently peer reviewed. Clinical skills are learned under veterinary supervision.',
+                'Vlastní schematické modely; neprošly nezávislou odbornou recenzí. Klinické dovednosti se učí pod vedením veterinárního lékaře.',
+              )}
+            </p>
+          </article>
+        </>
+      )}
     </section>
   );
 }

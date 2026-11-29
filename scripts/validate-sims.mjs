@@ -46,6 +46,7 @@ const bi = (x, where) => {
   texts.push(x.en, x.cs);
 };
 for (const t of simTopics) {
+  assert(['physiology', 'ageing', 'clinical'].includes(t.group), t.id);
   bi(t.title, `${t.id}.title`);
   bi(t.intro, `${t.id}.intro`);
   assert(t.sections.length >= 3, `${t.id} needs 3+ sections`);
@@ -68,9 +69,85 @@ for (const t of simTopics) {
     assert(html.includes(t.title[language].replace(/'/g, '&#x27;')));
   }
 }
+// Condition reference.
+const { conditions } = load('condition-data'),
+  { figureExists } = load('condition-figures'),
+  { default: Conditions } = load('conditions');
+const images = JSON.parse(
+  fs.readFileSync(path.join(root, 'app/condition-images.json'), 'utf8'),
+);
+const known = new Set(
+  Object.keys(
+    JSON.parse(fs.readFileSync(path.join(root, 'app/study-data.json'), 'utf8'))
+      .parts,
+  ),
+);
+for (const pack of ['organs', 'clinical'])
+  for (const part of JSON.parse(
+    fs.readFileSync(
+      path.join(root, 'public/models', pack, 'catalog.json'),
+      'utf8',
+    ),
+  ).parts)
+    known.add(part.id);
+const imageIds = new Set(images.map((i) => i.id));
+const cids = conditions.map((c) => c.id);
+assert.equal(new Set(cids).size, cids.length, 'duplicate condition id');
+for (const c of conditions) {
+  bi(c.name, `${c.id}.name`);
+  assert(c.article.length >= 4, `${c.id} needs 4+ sections`);
+  assert.equal(new Set(c.article.map((x) => x.kind)).size, c.article.length);
+  c.article.forEach((x, i) => bi(x.text, `${c.id}.article.${i}`));
+  const figs = c.article.filter((x) => x.figure).map((x) => x.figure);
+  assert(figs.length >= 1, `${c.id} needs a figure`);
+  for (const f of figs) assert(figureExists(f), `${c.id}: no figure ${f}`);
+  if (c.sim) assert(ids.includes(c.sim), `${c.id}: no simulation ${c.sim}`);
+  for (const part of c.parts ?? [])
+    assert(known.has(part), `${c.id}: unknown atlas part ${part}`);
+  for (const img of c.images ?? [])
+    assert(imageIds.has(img), `${c.id}: unknown image ${img}`);
+  assert(c.reading.length >= 1, `${c.id} needs reading`);
+  for (const language of ['en', 'cs']) {
+    const html = renderToStaticMarkup(
+      React.createElement(Simulations, { language, condition: c.id }),
+    );
+    assert(html.includes('<svg'), `${c.id} ${language} renders no figure`);
+    assert(!/NaN|undefined/.test(html), `${c.id} ${language} has NaN`);
+  }
+}
+for (const language of ['en', 'cs']) {
+  const html = renderToStaticMarkup(
+    React.createElement(Conditions, {
+      language,
+      e: (en, cs) => (language === 'cs' ? cs : en),
+      onSim: () => {},
+    }),
+  );
+  assert.equal(html.match(/cond-card/g)?.length, conditions.length);
+}
+// Images: free licence, credited, on disk, and nothing unlisted ships.
+for (const img of images) {
+  assert(
+    /^(CC0|CC BY(-SA)? [234]\.0|Public domain)$/.test(img.licence),
+    `${img.id}: licence ${img.licence}`,
+  );
+  assert(img.author && img.changes, `${img.id}: credit`);
+  assert(img.source.startsWith('https://commons.wikimedia.org/wiki/File:'));
+  assert(fs.existsSync(path.join(root, 'public', img.file)), img.file);
+  bi(img.caption, `${img.id}.caption`);
+}
+for (const f of fs.readdirSync(path.join(root, 'public/articles')))
+  assert(
+    images.some((i) => i.file === `articles/${f}`),
+    `unlisted image public/articles/${f}`,
+  );
 for (const x of texts)
   assert(
-    !/mg\/kg|\bdose\b|dávk|�|TODO/i.test(x),
+    !/mg\/kg|\bdose\b|\bmg\b|dávk|tablet|léčba spočívá|therapy settings|�|TODO/i.test(
+      x,
+    ),
     `outside a study aid: ${x.slice(0, 60)}`,
   );
-console.log(`simulations: ${simTopics.length} topics in 2 languages`);
+console.log(
+  `simulations: ${simTopics.length} topics, ${conditions.length} condition articles, ${images.length} images in 2 languages`,
+);
