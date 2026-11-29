@@ -23,6 +23,7 @@ const checks = [
   ['validate-dorn-movements.mjs', []],
   ['validate-themes.mjs', []],
   ['validate-private.mjs', []],
+  ['validate-sims.mjs', []],
 ];
 
 const verbose = process.argv.includes('--verbose');

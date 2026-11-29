@@ -3916,3 +3916,178 @@ kbd {
     scroll-behavior: auto !important;
   }
 }
+.sim-page h1 {
+  font-size: 2rem;
+  margin: 14px 0 20px;
+}
+.sim-page article > h2 {
+  font-size: 1.75rem;
+  margin: 18px 0;
+}
+.sim-stage {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 16px;
+  margin: 10px 0 26px;
+  background: linear-gradient(180deg, rgba(127, 140, 160, 0.06), transparent);
+}
+.sim-transport,
+.sim-options,
+.sim-speed {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.sim-transport {
+  gap: 14px;
+  margin-bottom: 12px;
+}
+.sim-options {
+  margin-bottom: 12px;
+}
+.sim-transport button,
+.sim-options button {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 0.85rem;
+}
+.sim-speed {
+  gap: 0;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.sim-transport .sim-speed button {
+  border: 0;
+  border-radius: 0;
+  padding: 6px 12px;
+}
+.sim-transport .sim-play {
+  background: var(--mint);
+  border-color: var(--mint);
+  color: #0b1a17;
+  font-weight: 600;
+}
+.sim-options button[aria-pressed='true'],
+.sim-speed button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--mint) 18%, transparent);
+  border-color: var(--mint);
+  color: var(--mint);
+}
+.sim-slider {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  font-size: 0.9rem;
+  margin-bottom: 12px;
+}
+.sim-slider input {
+  flex: 1 1 200px;
+  max-width: 380px;
+  accent-color: var(--mint);
+}
+.sim-figure {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 78vh;
+  fill: currentColor;
+  font-family: inherit;
+}
+.sim-areas {
+  margin-top: 12px;
+}
+.sim-panel {
+  fill: var(--panel, #111b25);
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.sim-grid {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.sim-cursor {
+  stroke: var(--mint);
+  stroke-width: 1.5;
+}
+.sim-dotring {
+  stroke: var(--panel, #111b25);
+  stroke-width: 2;
+}
+.sim-title {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+.sim-label {
+  font-size: 13px;
+  font-weight: 500;
+}
+.sim-small {
+  font-size: 11.5px;
+}
+.sim-tick {
+  font-size: 10px;
+  opacity: 0.8;
+}
+.sim-value {
+  font-size: 20px;
+  font-weight: 700;
+}
+.sim-pill {
+  font-size: 11px;
+  font-weight: 700;
+  fill: #10161c;
+}
+.sim-on-dark {
+  font-size: 11px;
+  font-weight: 700;
+  fill: #fff;
+}
+.sim-callout line {
+  stroke: currentColor;
+  stroke-opacity: 0.55;
+  stroke-width: 0.8;
+}
+.sim-callout circle {
+  fill: currentColor;
+}
+.sim-callout text {
+  font-size: 11px;
+  font-style: italic;
+}
+.sim-caption {
+  font-size: 0.8rem;
+  opacity: 0.75;
+  margin: 8px 0 0;
+}
+.sim-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 14px;
+  margin: 14px 0 0;
+  font-size: 0.9rem;
+}
+.sim-facts dt {
+  color: var(--mint);
+}
+.sim-facts dd {
+  margin: 0;
+}
+@media (max-width: 620px) {
+  .sim-facts {
+    grid-template-columns: 1fr;
+  }
+  .sim-stage {
+    padding: 8px;
+  }
+}
