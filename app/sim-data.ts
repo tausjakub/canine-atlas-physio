@@ -2,12 +2,29 @@
 // schematic teaching aids: curves and forces show direction and timing, not
 // measurements, reference ranges or treatment guidance.
 import type { Bilingual } from './exam-data';
+import { clinicalTopics } from './sim-data-clinical';
 const b = (cs: string, en: string): Bilingual => ({ cs, en });
 const s = (title: Bilingual, text: Bilingual) => ({ title, text });
 const q = (question: Bilingual, answer: Bilingual) => ({ question, answer });
-export type SimId = 'gait' | 'heart' | 'breath' | 'reflex' | 'lever' | 'stifle';
+export type SimId =
+  | 'gait'
+  | 'heart'
+  | 'breath'
+  | 'reflex'
+  | 'lever'
+  | 'stifle'
+  | 'ageing'
+  | 'weight'
+  | 'hip'
+  | 'disc'
+  | 'patella'
+  | 'gdv'
+  | 'mmvd'
+  | 'fracture';
+export type SimGroup = 'physiology' | 'ageing' | 'clinical';
 export type SimTopic = {
   id: SimId;
+  group: SimGroup;
   title: Bilingual;
   intro: Bilingual;
   sections: { title: Bilingual; text: Bilingual }[];
@@ -17,6 +34,7 @@ export type SimTopic = {
 export const simTopics: SimTopic[] = [
   {
     id: 'gait',
+    group: 'physiology',
     title: b('Krokové sekvence a chody', 'Footfall sequences and gaits'),
     intro: b(
       'Diagram došlapů ukazuje pro každou končetinu, kdy je na zemi (opěrná fáze) a kdy ve vzduchu (švihová fáze). Spusťte chod a sledujte, kolik končetin právě nese tělo.',
@@ -105,6 +123,7 @@ export const simTopics: SimTopic[] = [
   },
   {
     id: 'heart',
+    group: 'physiology',
     title: b('Srdeční cyklus a ozvy', 'Cardiac cycle and heart sounds'),
     intro: b(
       'Wiggersův diagram spojuje EKG, tlaky v levé síni, levé komoře a aortě a srdeční ozvy na jedné časové ose. Změňte tepovou frekvenci a sledujte, která fáze se zkracuje.',
@@ -186,6 +205,7 @@ export const simTopics: SimTopic[] = [
   },
   {
     id: 'breath',
+    group: 'physiology',
     title: b('Dechová mechanika', 'Mechanics of breathing'),
     intro: b(
       'Bránice a mezižeberní svaly mění objem hrudníku; plíce ho následují, protože tlak v pohrudniční dutině zůstává pod atmosférickým. Přepněte na zrychlené dýchání (panting) a porovnejte dechový objem.',
@@ -267,6 +287,7 @@ export const simTopics: SimTopic[] = [
   },
   {
     id: 'reflex',
+    group: 'physiology',
     title: b('Míšní reflexy', 'Spinal reflexes'),
     intro: b(
       'Reflexní oblouk spojuje receptor, aferentní neuron, míšní segment, eferentní (dolní motorický) neuron a sval. Vyberte reflex a sledujte, kudy vzruch vede a které segmenty se ho účastní.',
@@ -341,6 +362,7 @@ export const simTopics: SimTopic[] = [
   },
   {
     id: 'lever',
+    group: 'physiology',
     title: b('Páky a momenty sil v kloubu', 'Levers and joint moments'),
     intro: b(
       'Trojhlavý sval pažní působí na olecranon a drží loket proti zatížení tlapky. Sledujte, jak se s úhlem lokte mění rameno zátěže a síla, kterou musí sval vyvinout.',
@@ -408,6 +430,7 @@ export const simTopics: SimTopic[] = [
   },
   {
     id: 'stifle',
+    group: 'physiology',
     title: b(
       'Kolenní kloub a kraniální zkřížený vaz',
       'The stifle and the cranial cruciate ligament',
@@ -476,4 +499,5 @@ export const simTopics: SimTopic[] = [
       "Hermanson JW, de Lahunta A, Evans HE: Miller and Evans' Anatomy of the Dog, 5th ed. Elsevier.",
     ],
   },
+  ...clinicalTopics,
 ];

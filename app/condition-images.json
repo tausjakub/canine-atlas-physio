@@ -1,0 +1,132 @@
+[
+  {
+    "id": "elbow-dysplasia",
+    "file": "articles/elbow-dysplasia.webp",
+    "author": "Uwe Gille",
+    "licence": "CC BY-SA 3.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:Elbowdysplasia-dog.jpg",
+    "changes": "resized, WebP",
+    "caption": {
+      "en": "Lateral radiograph of a dysplastic elbow. Yellow arrow: step between radius and ulna; red arrow: fragmented medial coronoid process; white arrow: osteoarthritic new bone.",
+      "cs": "Boční rentgenový snímek dysplastického lokte. Žlutá šipka: schod mezi radiem a ulnou; červená šipka: fragmentovaný mediální korunový výběžek; bílá šipka: osteoartrotická novotvořená kost."
+    }
+  },
+  {
+    "id": "patellar-luxation",
+    "file": "articles/patellar-luxation.webp",
+    "author": "Corak80",
+    "licence": "CC BY-SA 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:Canine_medial_patellar_luxation_-_ventrodorsal_radiograph.png",
+    "changes": "resized, WebP",
+    "caption": {
+      "en": "Ventrodorsal radiograph of a Bichon Frisé with medial patellar luxation on both sides: the patellae lie medial to the femoral trochlea.",
+      "cs": "Ventrodorzální snímek bišonka s oboustrannou mediální luxací pately: čéšky leží mediálně od trochley femuru."
+    }
+  },
+  {
+    "id": "gdv-xray",
+    "file": "articles/gdv-xray.webp",
+    "author": "Joel Mills",
+    "licence": "CC BY-SA 3.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:GDV_x-ray.JPG",
+    "changes": "resized, WebP",
+    "caption": {
+      "en": "Lateral radiograph of a dog with GDV: the stomach is distended with gas and the pylorus and duodenum lie in an abnormal position.",
+      "cs": "Boční snímek psa s GDV: žaludek je rozepnutý plynem a pylorus s dvanáctníkem leží v abnormální poloze."
+    }
+  },
+  {
+    "id": "osteosarcoma",
+    "file": "articles/osteosarcoma.webp",
+    "author": "Joel Mills",
+    "licence": "CC BY-SA 3.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:Canine_osteosarcoma.JPG",
+    "changes": "resized, WebP",
+    "caption": {
+      "en": "Lateral radiograph of the distal femur of a dog with osteosarcoma: the darker, mottled area of the metaphysis is bone destroyed by the tumour.",
+      "cs": "Boční snímek distálního femuru psa s osteosarkomem: tmavší skvrnitá oblast metafýzy je kost zničená nádorem."
+    }
+  },
+  {
+    "id": "periodontal",
+    "file": "articles/periodontal.webp",
+    "author": "Corak80",
+    "licence": "CC BY-SA 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:Canine_periodontal_disease_-_dental_calculus_and_gingivitis.jpg",
+    "changes": "resized, WebP",
+    "caption": {
+      "en": "Periodontal disease in an adult dog: heavy calculus on the premolars and molars, inflamed and receding gums.",
+      "cs": "Onemocnění parodontu u dospělého psa: silný zubní kámen na premolárech a molárech, zanícené a ustupující dásně."
+    }
+  },
+  {
+    "id": "brachycephalic-skull",
+    "file": "articles/brachycephalic-skull.webp",
+    "author": "Anja",
+    "licence": "CC BY-SA 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:Brachycephalic_dog_crane_01.jpg",
+    "changes": "cropped, resized, WebP",
+    "caption": {
+      "en": "Skull of a brachycephalic dog (osteology collection, Université libre de Bruxelles): the facial skeleton is very short and the teeth crowded.",
+      "cs": "Lebka brachycefalického psa (osteologická sbírka Université libre de Bruxelles): obličejová část je velmi krátká a zuby natěsnané."
+    }
+  },
+  {
+    "id": "overweight-dog",
+    "file": "articles/overweight-dog.webp",
+    "author": "Pets Adviser from Brooklyn, USA",
+    "licence": "CC BY 2.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by/2.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:Overweight_pug,_senior_dog_(8109018571).jpg",
+    "changes": "cropped, resized, WebP",
+    "caption": {
+      "en": "An overweight senior pug: no waist, fat over the neck and chest.",
+      "cs": "Mops senior s nadváhou: chybí pas, tuk na krku a hrudníku."
+    }
+  },
+  {
+    "id": "senior-dog",
+    "file": "articles/senior-dog.webp",
+    "author": "Marek Ślusarczyk (Tupungato)",
+    "licence": "CC BY 3.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by/3.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:43_Old_dog_-_senior_labrador_dog_with_collar_resting_on_sidewalk.jpg",
+    "changes": "resized, WebP",
+    "caption": {
+      "en": "A senior Labrador retriever with a greying muzzle.",
+      "cs": "Starší labradorský retrívr s šedivějícím čenichem."
+    }
+  },
+  {
+    "id": "dcm-xray",
+    "file": "articles/dcm-xray.webp",
+    "author": "Corak80",
+    "licence": "CC BY-SA 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:Canine_dilated_cardiomyopathy_phenotype_-_right_lateral_thoracic_radiograph.png",
+    "changes": "cropped, resized, WebP",
+    "caption": {
+      "en": "Right lateral thoracic radiograph of a dog with a DCM phenotype: the cardiac silhouette is enlarged.",
+      "cs": "Pravý boční snímek hrudníku psa s fenotypem DCM: srdeční stín je zvětšený."
+    }
+  },
+  {
+    "id": "hip-gait",
+    "file": "articles/hip-gait.webp",
+    "author": "Malinaccier",
+    "licence": "Public domain",
+    "licenceUrl": "",
+    "source": "https://commons.wikimedia.org/wiki/File:Hip_dysplasia_gait.jpg",
+    "changes": "WebP",
+    "caption": {
+      "en": "A Labrador with hip dysplasia standing with the hind feet close together, a common way of shifting load off painful hips.",
+      "cs": "Labrador s dysplazií kyčlí stojí s pánevními končetinami u sebe, což je častý způsob, jak ulehčit bolestivým kyčlím."
+    }
+  }
+]
