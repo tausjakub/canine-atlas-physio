@@ -38,20 +38,24 @@ const third = (i: number) => ({ x: 10 + i * 210, y: 6, w: 200 });
 
 // Region marks in DogSide coordinates (dog facing right, 300 x 170).
 export const marks: Record<string, [P, string, string]> = {
-  shoulder: [[204, 70], 'shoulder', 'rameno'],
-  elbow: [[206, 108], 'elbow', 'loket'],
-  forearm: [[208, 128], 'forearm', 'předloktí'],
-  carpus: [[211, 150], 'carpus', 'zápěstí'],
-  thigh: [[76, 96], 'thigh', 'stehno'],
-  groin: [[98, 98], 'groin and medial thigh', 'třísla a vnitřní strana stehna'],
-  hock: [[64, 142], 'hock', 'hlezno'],
-  neck: [[222, 52], 'neck', 'krk'],
-  larynx: [[238, 50], 'throat and larynx', 'hrdlo a hrtan'],
-  thyroid: [[230, 60], 'thyroid region', 'oblast štítné žlázy'],
-  head: [[250, 26], 'head', 'hlava'],
-  mouth: [[282, 38], 'mouth', 'tlama'],
-  abdomen: [[140, 96], 'abdomen', 'břicho'],
-  kidney: [[116, 66], 'kidney region', 'oblast ledvin'],
+  shoulder: [[198, 78], 'shoulder', 'rameno'],
+  elbow: [[188, 120], 'elbow', 'loket'],
+  forearm: [[191, 140], 'forearm', 'předloktí'],
+  carpus: [[192, 157], 'carpus', 'zápěstí'],
+  thigh: [[83, 98], 'thigh', 'stehno'],
+  groin: [
+    [101, 105],
+    'groin and medial thigh',
+    'třísla a vnitřní strana stehna',
+  ],
+  hock: [[72, 150], 'hock', 'hlezno'],
+  neck: [[220, 50], 'neck', 'krk'],
+  larynx: [[237, 62], 'throat and larynx', 'hrdlo a hrtan'],
+  thyroid: [[231, 64], 'thyroid region', 'oblast štítné žlázy'],
+  head: [[262, 29], 'head', 'hlava'],
+  mouth: [[283, 45], 'mouth', 'tlama'],
+  abdomen: [[136, 98], 'abdomen', 'břicho'],
+  kidney: [[115, 76], 'kidney region', 'oblast ledvin'],
 };
 
 function OAJoint({ mode }: { mode: 'normal' | 'oa' | 'ocd' }) {
@@ -821,13 +825,13 @@ const figures: Record<string, Fig> = {
           <g key={i}>
             <Panel box={{ ...half(i), h: 224 }} title={title} />
             <g transform={`translate(${half(i).x + 16} 48) scale(0.9)`}>
-              <DogSide muscle={muscle} grey={grey} />
+              <DogSide muscle={muscle} grey={grey} senior={grey * 0.8} />
             </g>
           </g>
         ))}
         <Callout
           at={[470, 34]}
-          to={[425, 103]}
+          to={[435, 111]}
           text={e('lumbar muscle loss', 'úbytek bederních svalů')}
           anchor="start"
         />

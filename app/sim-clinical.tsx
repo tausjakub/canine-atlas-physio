@@ -33,6 +33,8 @@ import {
   type E,
   type P,
 } from './sim-kit';
+import { Dog, dogPose } from './sim-dog';
+import { gaitPeriod } from './gait';
 
 export type SimProps = {
   t: number;
@@ -138,182 +140,33 @@ const Gauge = ({
     />
   </g>
 );
-const Tube = ({ pts, w, c }: { pts: P[]; w: number; c: string }) => (
-  <path
-    d={smooth(pts, false)}
-    fill="none"
-    stroke={c}
-    strokeWidth={w}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  />
-);
 
 // ------------------------------------------------------------- dog outlines
-// Standing dog facing right in a 300 x 170 box (paws at y 168). `bcs` 1-9
-// shapes the belly, ribs and fat; `muscle` 0.55-1 the topline and thigh;
-// `grey` 0-1 the muzzle.
+// Standing dog facing right in a 300 x 170 box (paws at y 168), drawn by the
+// shared illustrated dog; bcs 1-9, muscle 0.55-1, grey 0-1.
+const standing = dogPose();
 export function DogSide({
   bcs = 5,
   muscle = 1,
   grey = 0,
+  senior = 0,
   marks = [],
 }: {
   bcs?: number;
   muscle?: number;
   grey?: number;
+  senior?: number;
   marks?: P[];
 }) {
-  const fat = (bcs - 5) / 4,
-    sag = fat > 0 ? fat * 28 : fat * 12,
-    top = fat > 0 ? -fat * 6 : 0,
-    loss = 1 - muscle;
-  const trunk: P[] = [
-    [44, 66],
-    [62, 54 + top],
-    [100, 52 + top + loss * 12],
-    [150, 50 + top + loss * 4],
-    [196, 44 + top],
-    [224, 60],
-    [232, 86],
-    [214, 112 + fat * 4],
-    [176, 120 + Math.max(0, fat) * 6],
-    [140, 110 + sag],
-    [104, 96 + sag * 1.1],
-    [74, 96 + sag * 0.5],
-    [48, 88],
-  ];
-  const head: P[] = [
-    [214, 50],
-    [224, 26],
-    [244, 14],
-    [262, 16],
-    [290, 26],
-    [294, 36],
-    [278, 42],
-    [252, 46],
-    [232, 64],
-  ];
-  const mt = 0.7 + 0.3 * muscle;
   return (
     <g>
-      <Tube
-        pts={[
-          [46, 64],
-          [26, 56],
-          [10, 38],
-        ]}
-        w={7}
-        c={FUR_FAR}
+      <Dog
+        pose={standing}
+        S={140}
+        X0={136}
+        G={168}
+        look={{ bcs, muscle, grey, senior }}
       />
-      <Tube
-        pts={[
-          [192, 96],
-          [192, 136],
-          [194, 164],
-        ]}
-        w={12}
-        c={FUR_FAR}
-      />
-      <Tube
-        pts={[
-          [58, 84],
-          [74, 118],
-          [54, 142],
-          [58, 164],
-        ]}
-        w={12}
-        c={FUR_FAR}
-      />
-      <path
-        d={smooth(trunk)}
-        fill="url(#sim-g-fur)"
-        stroke="#6b4a2b"
-        strokeWidth={1.4}
-        filter="url(#sim-f-shadow)"
-      />
-      {/* ribs and pelvis show through when thin */}
-      <g
-        stroke="#6b4a2b"
-        strokeWidth={1.6}
-        fill="none"
-        opacity={clamp((5 - bcs) / 3) * 0.7}
-      >
-        {[0, 1, 2, 3, 4, 5].map((i) => (
-          <path
-            key={i}
-            d={`M${150 + i * 11},${58 + i} Q${144 + i * 11},86 ${150 + i * 10},${108 - i}`}
-          />
-        ))}
-        <circle cx={64} cy={60} r={5} />
-      </g>
-      {/* fat pads over the tail base and neck */}
-      <g fill="#f1d8a8" opacity={clamp(fat) * 0.5}>
-        <ellipse cx={58} cy={58} rx={16} ry={8} />
-        <ellipse cx={204} cy={52} rx={18} ry={8} />
-      </g>
-      {/* spinous processes show when epaxial muscle wastes */}
-      <g fill={BONE} opacity={clamp((loss - 0.1) * 3)}>
-        {[76, 92, 108, 124].map((x) => (
-          <circle key={x} cx={x} cy={53 + loss * 12} r={2.4} />
-        ))}
-      </g>
-      <ellipse
-        cx={72}
-        cy={92}
-        rx={26 * mt}
-        ry={30 * mt}
-        fill="url(#sim-g-fur)"
-        stroke="#6b4a2b"
-        strokeWidth={1}
-      />
-      <Tube
-        pts={[
-          [70, 84],
-          [88, 118],
-          [66, 142],
-          [70, 164],
-        ]}
-        w={13 * mt + 2}
-        c="#b98c5d"
-      />
-      <Tube
-        pts={[
-          [206, 94],
-          [210, 136],
-          [212, 164],
-        ]}
-        w={14}
-        c="#b98c5d"
-      />
-      <path
-        d={smooth(head)}
-        fill="url(#sim-g-fur)"
-        stroke="#6b4a2b"
-        strokeWidth={1.4}
-      />
-      <path
-        d={smooth([
-          [262, 18],
-          [290, 26],
-          [294, 36],
-          [278, 42],
-          [258, 40],
-        ])}
-        fill="#e4e4e4"
-        opacity={grey * 0.85}
-      />
-      <path
-        d={smooth([
-          [238, 18],
-          [228, 30],
-          [232, 50],
-          [246, 30],
-        ])}
-        fill={FUR_FAR}
-      />
-      <circle cx={258} cy={26} r={2.6} fill="#1d1712" />
-      <circle cx={292} cy={30} r={3.6} fill="#1d1712" />
       {marks.map((mark) => (
         <g key={mark.join()} filter="url(#sim-f-glow)">
           <circle
@@ -435,11 +288,25 @@ export function AgeingSim({ t, e, cs, playing, onManual }: SimProps) {
   const [size, setSize] = useState<Size>('medium');
   const [manual, setManual] = useState(3);
   const z = sizes[size];
-  const age = playing ? 0.25 + ((t * 0.9) % 15.75) : manual;
+  const age = playing ? 0.25 + ((t * 0.6) % 15.75) : manual;
   const life = z.life,
     muscle = muscleAt(age, life),
     grey = clamp((age - 0.5 * life) / (0.35 * life)),
-    grow = 0.55 + 0.45 * (1 - Math.exp(-age / z.tau));
+    grow = 0.55 + 0.45 * (1 - Math.exp(-age / z.tau)),
+    puppy = clamp(1 - age / 1.2),
+    senior = clamp((age - 0.6 * life) / (0.4 * life)),
+    stride = 1 - 0.4 * senior;
+  // The dog walks on a treadmill; seniors take shorter, slower steps.
+  const period = gaitPeriod.walk * (1 + 0.5 * senior),
+    u = (t / period) % 1;
+  const pose = dogPose('walk', u, { stride, leg: 1 - 0.15 * puppy }),
+    adult = dogPose('walk', u);
+  const S = 125 * grow,
+    X0 = 198,
+    G = 212;
+  const belt = (t * ((0.36 * stride) / period) * S) % 30;
+  const head: P = [X0 + 1.02 * S, G - (0.95 - 0.12 * senior) * S],
+    loin: P = [X0 - 0.22 * S, G - (0.74 - 0.05 * (1 - muscle)) * S];
   const stages: [string, string, number][] = [
     [e('Puppy', 'Štěně'), 'puppy', z.puppy],
     [e('Young adult', 'Mladý dospělý'), 'young', 3.5],
@@ -449,7 +316,6 @@ export function AgeingSim({ t, e, cs, playing, onManual }: SimProps) {
   const stage = stages.findIndex((s) => age < s[2]);
   const months = age * 12,
     MX = (m: number) => 160 + (clamp(m, 0, 18) / 18) * 450;
-  const s = grow;
   const sizeName: Record<Size, string> = {
     small: e('Small breed', 'Malé plemeno'),
     medium: e('Medium breed', 'Střední plemeno'),
@@ -489,22 +355,67 @@ export function AgeingSim({ t, e, cs, playing, onManual }: SimProps) {
         <line
           x1={24}
           x2={396}
-          y1={214}
-          y2={214}
+          y1={G}
+          y2={G}
           stroke={MUTED}
-          strokeOpacity={0.5}
+          strokeOpacity={0.6}
         />
-        <g
-          transform={`translate(${210 - 150 * s} ${214 - 168 * s}) scale(${s})`}
-        >
-          <DogSide muscle={muscle} grey={grey} />
-        </g>
+        {Array.from({ length: 13 }, (_, i) => {
+          const x = 396 - ((i * 30 + belt) % 372);
+          return (
+            <line
+              key={i}
+              x1={x}
+              x2={x - 8}
+              y1={G + 3}
+              y2={G + 10}
+              stroke={MUTED}
+              strokeOpacity={0.45}
+            />
+          );
+        })}
+        {(puppy > 0.05 || senior > 0.05) && (
+          <g className="sim-ghost">
+            <Dog pose={adult} S={125} X0={X0} G={G} t={t} />
+          </g>
+        )}
+        <Dog
+          pose={pose}
+          S={S}
+          X0={X0}
+          G={G}
+          t={t}
+          look={{ muscle, grey, puppy, senior }}
+        />
+        <text className="sim-tick" x={24} y={44}>
+          {e('stride', 'délka kroku')} {Math.round(stride * 100)} % ·{' '}
+          {e('dashed: prime adult', 'čárkovaně: dospělý v nejlepších letech')}
+        </text>
+        {senior > 0.2 && (
+          <Callout
+            at={[396, 44]}
+            to={head}
+            text={e('grey muzzle, lower head', 'šedivý čenich, nižší hlava')}
+            anchor="end"
+          />
+        )}
         {muscle < 0.9 && (
           <Callout
-            at={[330, 70]}
-            to={[210 - 150 * s + 100 * s, 214 - 168 * s + 62 * s]}
-            text={e('lumbar muscle loss', 'úbytek bederních svalů')}
+            at={[24, 64]}
+            to={loin}
+            text={e(
+              'loin and thigh muscle loss',
+              'úbytek svalů beder a stehen',
+            )}
             anchor="start"
+          />
+        )}
+        {puppy > 0.3 && (
+          <Callout
+            at={[396, 44]}
+            to={head}
+            text={e('big head, short legs', 'velká hlava, krátké nohy')}
+            anchor="end"
           />
         )}
         <Panel
@@ -693,9 +604,25 @@ export function WeightSim({ t, e, playing, onManual }: SimProps) {
           box={{ x: 10, y: 6, w: 330, h: 200 }}
           title={e('From the side: abdominal tuck', 'Z boku: vtažení břicha')}
         />
-        <g transform="translate(26 26) scale(1)">
-          <DogSide bcs={bcs} />
-        </g>
+        <line
+          x1={24}
+          x2={326}
+          y1={192}
+          y2={192}
+          stroke={MUTED}
+          strokeOpacity={0.6}
+        />
+        <Dog
+          pose={dogPose(
+            'walk',
+            (t / (gaitPeriod.walk * (1 + 0.08 * Math.max(0, bcs - 5)))) % 1,
+          )}
+          S={112}
+          X0={166}
+          G={192}
+          t={t}
+          look={{ bcs }}
+        />
         <Panel
           box={{ x: 350, y: 6, w: 280, h: 200 }}
           title={e('From above: waist', 'Shora: pas')}

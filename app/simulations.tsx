@@ -25,8 +25,6 @@ import {
   BONE,
   BONE_EDGE,
   CART,
-  FUR,
-  FUR_FAR,
   MINT,
   MUTED,
   NERVE,
@@ -44,7 +42,6 @@ import {
   line,
   mirrored,
   mul,
-  rot,
   smooth,
   sub,
   useClock,
@@ -59,15 +56,8 @@ import {
   type E,
   type P,
 } from './sim-kit';
-import {
-  gaitFrame,
-  gaitPeriod,
-  gaits,
-  inStance,
-  limbs,
-  type GaitKind,
-  type GaitRig,
-} from './gait';
+import { gaitPeriod, gaits, inStance, limbs, type GaitKind } from './gait';
+import { Dog, dogPose } from './sim-dog';
 
 type Limb = (typeof limbs)[number];
 // ---------------------------------------------------------------- gait
@@ -85,75 +75,6 @@ const limbNames: Record<Limb, [string, string]> = {
   RH: ['Right hind', 'Pravá pánevní'],
 };
 const limbColor = (l: Limb) => (l.endsWith('F') ? BLUE : ORANGE);
-// A schematic lateral dog in units of withers height (x cranial, y up, ground
-// at 0), posed by the same foot-planting solver as the 3D viewer.
-const rig: GaitRig = {
-  joints: {
-    shoulder: [0.42, 0.6],
-    elbow: [0.37, 0.34],
-    carpus: [0.4, 0.08],
-    hip: [-0.42, 0.6],
-    stifle: [-0.3, 0.38],
-    hock: [-0.46, 0.13],
-  },
-  foretoes: [0.45, 0],
-  hindtoes: [-0.4, 0],
-  pivot: [0, 0.6],
-  height: 1,
-};
-const trunkOutline: P[] = [
-  [0.55, 0.8],
-  [0.2, 0.74],
-  [-0.2, 0.73],
-  [-0.5, 0.75],
-  [-0.63, 0.63],
-  [-0.57, 0.46],
-  [-0.32, 0.43],
-  [0, 0.42],
-  [0.3, 0.38],
-  [0.52, 0.42],
-  [0.64, 0.56],
-  [0.72, 0.74],
-  [0.86, 0.84],
-  [1.06, 0.86],
-  [1.11, 0.92],
-  [1.0, 0.99],
-  [0.9, 1.04],
-  [0.8, 1.0],
-  [0.68, 0.9],
-];
-function dogPose(gait: GaitKind, u: number) {
-  const fr = gaitFrame(gait, u, rig);
-  const pitch = deg(fr.pitch),
-    piv = rig.pivot as P;
-  const world = (p: P): P =>
-    add(add(rot(sub(p, piv), pitch), piv), [0, fr.lift * rig.height]);
-  const chain = (k: Limb) => {
-    const fore = k[1] === 'F';
-    const names = fore
-      ? (['shoulder', 'elbow', 'carpus'] as const)
-      : (['hip', 'stifle', 'hock'] as const);
-    const pts = [
-      ...names.map((n) => rig.joints[n] as P),
-      (fore ? rig.foretoes : rig.hindtoes) as P,
-    ];
-    const side = fr.motion[k[0] as 'L' | 'R'];
-    const out: P[] = [pts[0]];
-    let acc = 0;
-    for (let i = 0; i < 3; i++) {
-      acc += side[names[i]] ?? 0;
-      out.push(add(out[i], rot(sub(pts[i + 1], pts[i]), acc)));
-    }
-    return out.map(world);
-  };
-  return {
-    world,
-    limbs: Object.fromEntries(limbs.map((k) => [k, chain(k)])) as Record<
-      Limb,
-      P[]
-    >,
-  };
-}
 function GaitSim({ t, e, cs }: { t: number; e: E; cs: boolean }) {
   const [gait, setGait] = useState<GaitKind>('walk');
   const g = gaits[gait],
@@ -161,58 +82,12 @@ function GaitSim({ t, e, cs }: { t: number; e: E; cs: boolean }) {
   const down = limbs.filter((l) => inStance(gait, u, l));
   const pose = dogPose(gait, u);
   // Lateral view: 170 px per withers height, ground at y 188.
-  const S = 170,
+  const S = 140,
     X0 = 300,
     G = 188;
   const px = (p: P): P => [X0 + p[0] * S, G - p[1] * S];
   const groundSpeed = (2 * 0.3 * g.amp * 0.6) / (g.duty * gaitPeriod[gait]);
   const stripe = (t * groundSpeed * S) % 40;
-  const leg = (k: Limb, far: boolean) => {
-    const pts = pose.limbs[k].map(px),
-      widths = k[1] === 'F' ? [20, 12, 9] : [30, 14, 9],
-      c = far ? FUR_FAR : FUR,
-      on = down.includes(k);
-    return (
-      <g key={k}>
-        {[0, 1, 2].map((i) => (
-          <line
-            key={i}
-            x1={pts[i][0]}
-            y1={pts[i][1]}
-            x2={pts[i + 1][0]}
-            y2={pts[i + 1][1]}
-            stroke={c}
-            strokeWidth={widths[i]}
-            strokeLinecap="round"
-          />
-        ))}
-        <ellipse
-          cx={pts[3][0] + 3}
-          cy={pts[3][1] - 3}
-          rx={9}
-          ry={5}
-          fill={on ? limbColor(k) : c}
-          stroke={on ? '#fff' : 'none'}
-        />
-      </g>
-    );
-  };
-  const body = trunkOutline.map((p) => px(pose.world(p)));
-  const tail = (
-    [
-      [-0.6, 0.7],
-      [-0.78, 0.68],
-      [-0.9, 0.58],
-    ] as P[]
-  ).map((p) => px(pose.world(p)));
-  const ear = (
-    [
-      [0.84, 1.0],
-      [0.82, 0.9],
-      [0.9, 0.98],
-    ] as P[]
-  ).map((p) => px(pose.world(p)));
-  const eye = px(pose.world([0.99, 0.94]));
   // Footfall chart and top view.
   const fb = { x: 10, y: 214, w: 400, h: 182 },
     bx = fb.x + 100,
@@ -318,26 +193,14 @@ function GaitSim({ t, e, cs }: { t: number; e: E; cs: boolean }) {
             opacity={0.3}
           />
         ))}
-        {leg('RH', true)}
-        {leg('RF', true)}
-        <path
-          d={smooth(tail, false)}
-          fill="none"
-          stroke={FUR}
-          strokeWidth={9}
-          strokeLinecap="round"
+        <Dog
+          pose={pose}
+          S={S}
+          X0={X0}
+          G={G}
+          t={t}
+          paw={(l) => (down.includes(l) ? limbColor(l) : undefined)}
         />
-        <path
-          d={smooth(body)}
-          fill="url(#sim-g-fur)"
-          stroke="#6b4a2a"
-          strokeWidth={1.2}
-          filter="url(#sim-f-shadow)"
-        />
-        <path d={smooth(ear)} fill={FUR_FAR} />
-        <circle cx={eye[0]} cy={eye[1]} r={2.6} fill="#2a1d12" />
-        {leg('LH', false)}
-        {leg('LF', false)}
         <text className="sim-value" x={24} y={52}>
           {down.length}
           <tspan className="sim-label">

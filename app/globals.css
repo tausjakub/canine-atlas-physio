@@ -4241,3 +4241,11 @@ kbd {
 .cond-article .eyebrow {
   display: block;
 }
+.sim-ghost * {
+  fill: none !important;
+  stroke: var(--muted, #8fa1b0) !important;
+  stroke-width: 1 !important;
+  stroke-dasharray: 4 4;
+  opacity: 0.55;
+  filter: none !important;
+}
