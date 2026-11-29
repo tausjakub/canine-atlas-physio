@@ -18,7 +18,7 @@ const ease = (u: number) => 0.5 - 0.5 * Math.cos(Math.PI * u);
 //   hind feet together, the hind limbs doing most of the work;
 // - bound (half-bound): hind feet together, forefeet staggered; the fast gait
 //   of rabbits and the usual running gait of ferrets.
-const gaits: Record<
+export const gaits: Record<
   GaitKind,
   {
     period: number;
