@@ -1,6 +1,7 @@
 'use client';
 import { useMemo, useState } from 'react';
 import AnatomyScene from './scene';
+import { useEscape } from './sheet-dialog';
 import BookReading from './book-reading';
 import { type Atlas, initial, type SceneState } from './anatomy';
 import { type Language } from './i18n';
@@ -42,6 +43,7 @@ export default function AnatomyChallenge({
   onClose: () => void;
 }) {
   const e = (en: string, cs: string) => (language === 'cs' ? cs : en);
+  useEscape(onClose);
   const bones = useMemo(
     () => atlas.parts.filter((p) => p.system === 'bone'),
     [atlas],

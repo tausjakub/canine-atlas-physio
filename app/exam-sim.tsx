@@ -7,6 +7,7 @@ import { type Language } from './i18n';
 import Spotter from './spotter';
 import ClickQuiz, { connectionRounds, misplacedRounds } from './click-quiz';
 import DentalChart from './dental-chart';
+import { useEscape } from './sheet-dialog';
 import { shuffle } from './quiz-engine';
 
 const sections = [
@@ -29,6 +30,7 @@ export default function ExamSim({
   onClose: () => void;
 }) {
   const e = (en: string, cs: string) => (language === 'cs' ? cs : en);
+  useEscape(onClose);
   const [step, setStep] = useState(-1),
     [scores, setScores] = useState<[number, number][]>([]);
   const spotIds = useMemo(

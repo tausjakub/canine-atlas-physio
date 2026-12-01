@@ -152,6 +152,7 @@ export default function Home() {
     else if (libraryEnabled && params.get('view') === 'library')
       setTab('library');
     else if (privateEdition && params.get('view') === 'dorn') setTab('dorn');
+    else if (params.get('view') === 'study') setTab('study');
     else if (params.get('view') === 'practical') setTab('practical');
     else if (params.get('view') === 'sims') setTab('sims');
     else if (params.get('view') === 'plan') {
@@ -230,8 +231,30 @@ export default function Home() {
       .filter((id) => /^[\w().-]{1,80}$/.test(id))
       .slice(0, 60);
     if (quiz.length) setPendingQuiz(quiz);
-    if (part || layers.length || quiz.length) setTab('explore');
+    // ?view= wins: Explore params linger in the URL after switching tabs.
+    if (!params.get('view') && (part || layers.length || quiz.length))
+      setTab('explore');
   }, []);
+  // Keep ?view= in step with the tab so reload, back and shared links reopen it.
+  // Runs only on a tab change, never on mount, so the URL is read first.
+  const lastTab = useRef(tab);
+  useEffect(() => {
+    if (lastTab.current === tab) return;
+    lastTab.current = tab;
+    const url = new URL(window.location.href);
+    const screen = examTarget?.screen;
+    if (tab === 'explore') url.searchParams.delete('view');
+    else
+      url.searchParams.set(
+        'view',
+        tab === 'exam' &&
+          (screen === 'plan' || screen === 'exam-day' || screen === 'topics')
+          ? screen
+          : tab,
+      );
+    if (tab !== 'library') url.searchParams.delete('book');
+    window.history.replaceState(null, '', url);
+  }, [tab, examTarget]);
   useEffect(() => {
     if (tab !== 'explore') return;
     const url = new URL(window.location.href);

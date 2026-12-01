@@ -144,6 +144,7 @@ export function displayName(id: string) {
     .replace(/vastus_med_/, 'vastus_medialis_')
     .replace(/vastus_lat_/, 'vastus_lateralis_')
     .replace(/latissimus_dors_/, 'latissimus_dorsi_')
+    .replace(/_ander_/, '_under_')
     .replace(/_L(?=[\d_ .]|$)/g, ' · left ')
     .replace(/_R(?=[\d_ .]|$)/g, ' · right ')
     .replace(/[_.]/g, ' ')

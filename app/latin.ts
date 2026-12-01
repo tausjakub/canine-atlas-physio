@@ -17,6 +17,8 @@ const abbrev: Record<string, string> = {
   med: 'medialis',
   prof: 'profundus',
   superf: 'superficialis',
+  dors: 'dorsi',
+  ander: 'sub',
 };
 
 const bones: [RegExp, (m: RegExpMatchArray) => string][] = [
