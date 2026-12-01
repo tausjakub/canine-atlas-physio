@@ -7,7 +7,10 @@ import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 
 const gated = process.env.ATLAS_GATE_BUILD === '1';
-const library = gated && existsSync('private-assets/library');
+// Cohort edition: gated and branded for a course provider, without the owner's
+// library, Dorn material or personal plan (see docs/BUSINESS-MODEL.md).
+const cohort = gated && process.env.ATLAS_COHORT === '1';
+const library = gated && !cohort && existsSync('private-assets/library');
 const base = gated
   ? ''
   : (process.env.PAGES_BASE_PATH ?? '/canine-atlas-physio');
@@ -26,6 +29,7 @@ const result = spawnSync(
       ...process.env,
       PAGES_BASE_PATH: base,
       ATLAS_PRIVATE: gated ? '1' : '0',
+      ATLAS_OWNER: gated && !cohort ? '1' : '0',
       ATLAS_LIBRARY: library ? '1' : '0',
     },
   },
@@ -40,11 +44,11 @@ writeFileSync(
   'dist/client/pages-build.json',
   JSON.stringify({
     basePath: base,
-    edition: gated ? 'private' : 'demo',
+    edition: cohort ? 'cohort' : gated ? 'private' : 'demo',
     library,
   }),
 );
-if (gated && !library)
+if (gated && !cohort && !library)
   console.warn(
     'NOTE: private-assets/library not found; the private build ships without the reading library.',
   );

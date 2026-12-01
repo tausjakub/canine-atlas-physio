@@ -346,7 +346,7 @@ for (const language of ['en', 'cs'])
     const hook = {
       ...React,
       useId: () => `test-${topic}`,
-      useState: (initial) => [
+      useState: (_initial) => [
         labels,
         (v) => {
           labels = typeof v === 'function' ? v(labels) : v;

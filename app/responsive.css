@@ -48,6 +48,37 @@ body {
   scroll-snap-align: start;
   flex-shrink: 0;
 }
+/* Fade the edge that has more tabs behind it (data-more is set in page.tsx). */
+.atlas-app .mode-tabs[data-more='right'] {
+  mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent);
+}
+.atlas-app .mode-tabs[data-more='left'] {
+  mask-image: linear-gradient(270deg, #000 calc(100% - 40px), transparent);
+}
+.atlas-app .mode-tabs[data-more='both'] {
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    #000 40px,
+    #000 calc(100% - 40px),
+    transparent
+  );
+}
+/* Skip link: hidden until focused from the keyboard. */
+.skip-link {
+  position: absolute;
+  left: 12px;
+  top: -80px;
+  z-index: 100;
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: var(--theme-accent, #6bdfcb);
+  color: #06221c;
+  font-weight: 600;
+}
+.skip-link:focus {
+  top: 12px;
+}
 
 /* ---------- Touch devices: comfortable tap targets ---------- */
 @media (pointer: coarse) {
@@ -72,13 +103,25 @@ body {
   .atlas-app .layer-row {
     min-height: 44px;
   }
+  .atlas-app .chapter-contents {
+    gap: 0;
+  }
+  .atlas-app .chapter-contents a {
+    padding-block: 8px;
+  }
+  .atlas-app .search-field input {
+    min-height: 32px;
+  }
+  .atlas-app .study-note button {
+    min-height: 40px;
+  }
 }
 
 /* ---------- Phones (portrait) ---------- */
 @media (max-width: 760px) {
   .atlas-app .app-header {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
     grid-template-rows: auto auto;
     align-items: center;
     height: auto;
@@ -91,13 +134,16 @@ body {
     grid-row: 1;
     min-width: 0;
   }
-  .atlas-app .app-header .source-button {
+  .atlas-app .app-header .source-button.search-button {
     grid-column: 2;
+  }
+  .atlas-app .app-header .source-button {
+    grid-column: 3;
     grid-row: 1;
     padding: 6px;
   }
   .atlas-app .header-preferences {
-    grid-column: 3;
+    grid-column: 4;
     grid-row: 1;
     order: 0;
     width: auto;
@@ -135,9 +181,13 @@ body {
     gap: 2px;
   }
   .atlas-app .app-header .mode-tabs button {
-    padding: 0 10px;
+    padding: 0 9px;
     font-size: 0.85rem;
     min-height: 44px;
+  }
+  /* Labels only: all five tabs fit on a 390px phone. */
+  .atlas-app .app-header .mode-tabs svg {
+    display: none;
   }
   .atlas-app .brand p {
     white-space: nowrap;
@@ -223,6 +273,7 @@ body {
   .atlas-app .view-tools {
     left: 50%;
     transform: translateX(-50%);
+    width: max-content;
     flex-direction: row;
     max-width: calc(100% - 20px);
   }
@@ -314,11 +365,20 @@ body {
   .atlas-app .viewer-top {
     top: 10px;
   }
+  /* One row: a wrapped second row would sit on the model. */
   .atlas-app .view-tools {
     top: 56px;
     flex-direction: row;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    width: max-content;
     max-width: calc(100% - 24px);
+  }
+  .atlas-app .species-picker {
+    padding: 4px 14px;
+    gap: 6px;
+  }
+  .atlas-app .species-picker button {
+    padding: 4px 14px;
   }
   .atlas-app .view-tools i {
     width: 1px;
@@ -597,4 +657,9 @@ body {
 /* The camera label would sit on the compare grid's Close button. */
 .atlas-app .orientation[hidden] {
   display: none;
+}
+/* Shown while a lazily loaded tab arrives. */
+.tab-loading {
+  padding: 48px 24px;
+  color: var(--theme-muted, #96a8b6);
 }

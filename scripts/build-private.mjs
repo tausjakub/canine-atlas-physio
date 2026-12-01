@@ -8,7 +8,13 @@ if (config.assets?.run_worker_first !== true)
   );
 const build = spawnSync(process.execPath, ['scripts/build-pages.mjs'], {
   stdio: 'inherit',
-  env: { ...process.env, PAGES_BASE_PATH: '', ATLAS_GATE_BUILD: '1' },
+  env: {
+    ...process.env,
+    PAGES_BASE_PATH: '',
+    ATLAS_GATE_BUILD: '1',
+    // --cohort: the edition sold to course providers (no owner material).
+    ATLAS_COHORT: process.argv.includes('--cohort') ? '1' : '0',
+  },
 });
 if (build.status !== 0) process.exit(build.status ?? 1);
 const sizes = {};

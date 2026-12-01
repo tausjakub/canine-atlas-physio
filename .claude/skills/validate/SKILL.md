@@ -17,4 +17,5 @@ Notes:
 - Node must be 22.13 or newer. On older 22.x, npm skips native optional packages and builds fail with "Cannot find native binding".
 - `validate-i18n` fails with "English notes changed" if English study notes changed: review the Czech translation, do not just update the fingerprint.
 - Never run `oxfmt` on `app/*.json` (excluded in `.oxfmtrc.json`); reformatting data JSON changes content fingerprints.
-- For UI changes also use the `mobile-qa` skill.
+- For UI changes also use the `mobile-qa` skill and run `npm run check:clicks` (after `build:demo`): it clicks every tab in EN and CS and fails on page errors, broken requests, overlays that ignore Escape or tabs lost on reload.
+- Gate changes: `node scripts/validate-private.mjs` covers the owner password and cohort licences.

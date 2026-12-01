@@ -8,7 +8,7 @@ import { sitePath } from './site-path';
 import { libraryEnabled } from './edition';
 import { useChecklist } from './study-checklist';
 import StudyVisuals from './study-visuals';
-const checkIds = practiceStations.flatMap((s) =>
+export const checkIds = practiceStations.flatMap((s) =>
   s.checks.map((_, i) => `${s.id}.${i}`),
 );
 export default function PracticalStudy({

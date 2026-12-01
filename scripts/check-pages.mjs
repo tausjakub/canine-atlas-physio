@@ -81,6 +81,23 @@ for (const name of files)
     !/(^|\/)dorn-(?:method-dogs-.*\.pdf|preview-.*\.jpg)$/.test(name),
     'Removed Dorn document asset remains in the build: ' + name,
   );
+// The owner's own material (Dorn course, personal plan) ships only in the
+// owner's private build, never in the public demo or a sold cohort edition.
+if (edition !== 'private') {
+  const owner = files.filter((name) =>
+    /(^|\/)(dorn-|personal-plan)[^/]*\.js$/.test(name),
+  );
+  assert.deepEqual(owner, [], 'Owner-only chunks leaked into the ' + edition);
+  const text = files
+    .filter((name) => /\.(?:js|html)$/.test(name))
+    .map((name) => fs.readFileSync(path.join(root, name), 'utf8'))
+    .join('\n');
+  for (const marker of ['canine-atlas-personal-plan', 'dorn-animation-heading'])
+    assert(
+      !text.includes(marker),
+      `Owner-only content (${marker}) leaked into the ${edition}`,
+    );
+}
 let count = 0;
 if (library) {
   assert.equal(edition, 'private', 'The book library is private-only');

@@ -145,12 +145,29 @@ export function displayName(id: string) {
     .replace(/vastus_lat_/, 'vastus_lateralis_')
     .replace(/latissimus_dors_/, 'latissimus_dorsi_')
     .replace(/_ander_/, '_under_')
+    .replace(/triceps_brachii_long/, 'triceps_brachii_long_head')
     .replace(/_L(?=[\d_ .]|$)/g, ' · left ')
     .replace(/_R(?=[\d_ .]|$)/g, ' · right ')
     .replace(/[_.]/g, ' ')
-    .trim();
+    .trim()
+    .replace(/ ([LR])$/, (_, side) => (side === 'L' ? ' · left' : ' · right'))
+    .split(' ')
+    .map((w) => wordFix[w] ?? w)
+    .join(' ');
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
+// Source-model abbreviations spelled out in English names.
+const wordFix: Record<string, string> = {
+  ext: 'externus',
+  int: 'internus',
+  sup: 'superioris',
+  ventr: 'ventralis',
+  lat: 'lateralis',
+  med: 'medialis',
+  dors: 'dorsalis',
+  f: 'fasciae',
+  abd: 'abdominis',
+};
 export function region(p: Part) {
   if (p.anatomicalRegion) return p.anatomicalRegion;
   const id = p.id.toLowerCase();

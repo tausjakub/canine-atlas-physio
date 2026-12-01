@@ -4,13 +4,14 @@ Bilingual (CZ/EN) 3D canine anatomy atlas and exam-prep companion for qualificat
 
 ## Hard rules
 - Never commit or publish `*.pdf`, `private-assets/`, `.env*`, `.dev.vars*`. The repo is public. A hook blocks this.
-- Two editions, fixed at build time (`app/edition.ts`, `vite.config.ts`): `build:demo` (public, GitHub Pages) has no book library, reader links, Dorn material, personal plan or logout. `build:private` is served only behind the Worker in `security/`. Gate new private-only views with an inline `process.env.NEXT_PUBLIC_ATLAS_PRIVATE !== '0'` / `..._LIBRARY` check so the bundler drops them.
+- Three editions, fixed at build time (`app/edition.ts`, `vite.config.ts`): `build:demo` (public, GitHub Pages) has no book library, reader links, Dorn material, personal plan or logout. `build:private` (owner) is served only behind the Worker in `security/`. `build:cohort` is the gated edition sold to course providers: licences, branding and class results, but no library, Dorn material or personal plan. Gate new views with an inline `process.env.NEXT_PUBLIC_ATLAS_PRIVATE !== '0'` (gated platform), `..._OWNER` (owner's own material) or `..._LIBRARY` check so the bundler drops them.
+- Business model and licences: docs/BUSINESS-MODEL.md, `node scripts/licence.mjs`. Do not take payments before the geometry licence in docs/RIGHTS-AND-ATTRIBUTION.md is cleared.
 - Do not reformat `app/*.json` or `scripts/*.json`: validators fingerprint content.
 - Content is a study aid: no treatment prescriptions, device settings or diagnostic claims.
 
 ## Commands (Node >= 22.13)
 - `npm run typecheck`, `npx oxlint`, `npx oxfmt --check`, `npm run validate`, `npm run build:demo`
-- `node scripts/mobile-check.mjs work/screens` for responsive screenshots.
+- `node scripts/mobile-check.mjs work/screens` for responsive screenshots; `npm run check:clicks` clicks through every tab (EN + CS) after `build:demo`.
 - Skills: `validate`, `mobile-qa`, `release-demo`. Agents: `mobile-qa`, `rights-auditor`, `content-reviewer`.
 
 ## Layout

@@ -26,11 +26,20 @@ import PoseControls from './pose-controls';
 import { SpeciesPicker, type Species } from './species-atlas';
 import ThemePicker from './theme-picker';
 import type { DogPose } from './poses';
-import ExamStudy from './exam-study';
-import PracticalStudy from './practical-study';
-import Simulations from './simulations';
+import type { SearchPick } from './global-search';
+import type { SimId } from './sim-data';
+// Tabs other than Explore/Study load on first open: keeps the first download small.
+const ExamStudy = lazy(() => import('./exam-study'));
+const PracticalStudy = lazy(() => import('./practical-study'));
+const Simulations = lazy(() => import('./simulations'));
+const GlobalSearch = lazy(() => import('./global-search'));
+// Plans for course providers: public demo only.
+const Providers =
+  process.env.NEXT_PUBLIC_ATLAS_PRIVATE === '0'
+    ? lazy(() => import('./providers'))
+    : () => null;
 import PrivateSession from './private-session';
-import { libraryEnabled, privateEdition } from './edition';
+import { libraryEnabled, ownerContent, privateEdition } from './edition';
 // Private-only views are split out so the public demo bundle never contains them.
 // The inline process.env checks are replaced at build time (vite.config.ts) so the
 // bundler can drop the dynamic imports entirely.
@@ -43,7 +52,7 @@ const ClassResults =
     ? lazy(() => import('./class-results'))
     : () => null;
 const DornMovementStudy =
-  process.env.NEXT_PUBLIC_ATLAS_PRIVATE !== '0'
+  process.env.NEXT_PUBLIC_ATLAS_OWNER !== '0'
     ? lazy(() => import('./dorn-movement'))
     : () => null;
 import BookReading from './book-reading';
@@ -102,7 +111,7 @@ export default function Home() {
   const [examTarget, setExamTarget] = useState<{
     topic: string;
     criterion: string;
-    screen?: 'lessons' | 'topics' | 'exam-day' | 'plan';
+    screen?: 'lessons' | 'topics' | 'exam-day' | 'plan' | 'progress';
   } | null>(null);
   const [language, setLanguage] = useState<Language>('en');
   const t = (key: string, values: Record<string, string | number> = {}) =>
@@ -139,7 +148,14 @@ export default function Home() {
     [area, setArea] = useState('All regions'),
     [error, setError] = useState(''),
     [tab, setTab] = useState<
-      'explore' | 'study' | 'exam' | 'library' | 'practical' | 'dorn' | 'sims'
+      | 'explore'
+      | 'study'
+      | 'exam'
+      | 'library'
+      | 'practical'
+      | 'dorn'
+      | 'sims'
+      | 'providers'
     >('explore'),
     [about, setAbout] = useState(false),
     [mobile, setMobile] = useState(false),
@@ -151,11 +167,19 @@ export default function Home() {
     if (libraryEnabled && params.has('book')) setTab('library');
     else if (libraryEnabled && params.get('view') === 'library')
       setTab('library');
-    else if (privateEdition && params.get('view') === 'dorn') setTab('dorn');
+    else if (ownerContent && params.get('view') === 'dorn') setTab('dorn');
     else if (params.get('view') === 'study') setTab('study');
     else if (params.get('view') === 'practical') setTab('practical');
     else if (params.get('view') === 'sims') setTab('sims');
-    else if (params.get('view') === 'plan') {
+    else if (
+      process.env.NEXT_PUBLIC_ATLAS_PRIVATE === '0' &&
+      params.get('view') === 'providers'
+    )
+      setTab('providers');
+    else if (params.get('view') === 'progress') {
+      setExamTarget({ topic: 'anatomy', criterion: '', screen: 'progress' });
+      setTab('exam');
+    } else if (params.get('view') === 'plan') {
       setExamTarget({ topic: 'anatomy', criterion: '', screen: 'plan' });
       setTab('exam');
     } else if (params.get('view') === 'exam-day') {
@@ -185,7 +209,8 @@ export default function Home() {
     ) {
       // oxlint-disable-next-line react/react-compiler -- read the URL after mount (static export)
       setSpecies(value);
-      setTab('explore');
+      if (!new URLSearchParams(window.location.search).get('view'))
+        setTab('explore');
     }
     // Deep link to a view: ?part=&layers=&sex=&pose=&cam= (written back below).
     const params = new URLSearchParams(window.location.search);
@@ -244,17 +269,48 @@ export default function Home() {
     const url = new URL(window.location.href);
     const screen = examTarget?.screen;
     if (tab === 'explore') url.searchParams.delete('view');
-    else
+    else {
+      // Viewer params belong to Explore; it writes them back on return.
+      for (const key of ['part', 'layers', 'sex', 'pose', 'cam', 'pins'])
+        url.searchParams.delete(key);
       url.searchParams.set(
         'view',
         tab === 'exam' &&
-          (screen === 'plan' || screen === 'exam-day' || screen === 'topics')
+          (screen === 'plan' ||
+            screen === 'exam-day' ||
+            screen === 'topics' ||
+            screen === 'progress')
           ? screen
           : tab,
       );
+    }
     if (tab !== 'library') url.searchParams.delete('book');
     window.history.replaceState(null, '', url);
   }, [tab, examTarget]);
+  // Phones scroll the tab strip: fade the side with hidden tabs (12px slack:
+  // scroll snapping parks the strip a few pixels in) and keep the
+  // active tab in view (also after a deep link to a later tab).
+  const tabStrip = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const nav = tabStrip.current;
+    if (!nav) return;
+    const update = () => {
+      const left = nav.scrollLeft > 12,
+        right = nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 12;
+      nav.dataset.more =
+        left && right ? 'both' : left ? 'left' : right ? 'right' : '';
+    };
+    nav
+      .querySelector('.active')
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    update();
+    nav.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    return () => {
+      nav.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+    };
+  }, [tab]);
   useEffect(() => {
     if (tab !== 'explore') return;
     const url = new URL(window.location.href);
@@ -467,6 +523,41 @@ export default function Home() {
     if (about) dialog.current?.showModal();
     else dialog.current?.close();
   }, [about]);
+  // Global search (header button or Ctrl/Cmd+K). `jump` remounts the target
+  // tab so a pick also works when that tab is already open.
+  const [searching, setSearching] = useState(false),
+    [jump, setJump] = useState(0),
+    [simTarget, setSimTarget] = useState<{ sim?: SimId; c?: string }>({});
+  useEffect(() => {
+    const open = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearching(true);
+      }
+    };
+    window.addEventListener('keydown', open);
+    return () => window.removeEventListener('keydown', open);
+  }, []);
+  const pickResult = (pick: SearchPick) => {
+    setJump((n) => n + 1);
+    if (pick.kind === 'part') {
+      const system = view?.parts.find((p) => p.id === pick.id)?.system;
+      setTab('explore');
+      choose(pick.id);
+      if (system)
+        setState((s) =>
+          s.systems.includes(system)
+            ? s
+            : { ...s, systems: [...s.systems, system] },
+        );
+    } else if (pick.kind === 'topic') {
+      setExamTarget({ topic: pick.id, criterion: '' });
+      setTab('exam');
+    } else {
+      setSimTarget(pick.kind === 'sim' ? { sim: pick.id } : { c: pick.id });
+      setTab('sims');
+    }
+  };
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setMobile(false);
@@ -733,6 +824,9 @@ export default function Home() {
       : quizBase;
   return (
     <main className="atlas-app">
+      <a className="skip-link" href="#content">
+        {language === 'cs' ? 'Přeskočit na obsah' : 'Skip to content'}
+      </a>
       <header className="app-header" ref={header}>
         <div className="brand">
           <span className="brand-mark">
@@ -754,7 +848,7 @@ export default function Home() {
             </span>
           )}
         </div>
-        <nav aria-label={t('Study modes')} className="mode-tabs">
+        <nav aria-label={t('Study modes')} className="mode-tabs" ref={tabStrip}>
           <button
             className={tab === 'explore' ? 'active' : ''}
             onClick={() => setTab('explore')}
@@ -793,7 +887,7 @@ export default function Home() {
             <Activity size={16} />
             {language === 'cs' ? 'Simulace' : 'Simulations'}
           </button>
-          {privateEdition && (
+          {ownerContent && (
             <button
               className={tab === 'dorn' ? 'active' : ''}
               onClick={() => {
@@ -818,6 +912,17 @@ export default function Home() {
             </button>
           )}
         </nav>
+        <button
+          className="source-button search-button"
+          aria-label={
+            language === 'cs' ? 'Hledat v atlasu' : 'Search the atlas'
+          }
+          aria-keyshortcuts="Control+K Meta+K"
+          onClick={() => setSearching(true)}
+        >
+          <Search size={17} />
+          <span>{language === 'cs' ? 'Hledat' : 'Search'}</span>
+        </button>
         <button
           className="source-button"
           aria-label={t('Sources & scope')}
@@ -853,6 +958,7 @@ export default function Home() {
           </div>
         </div>
       </header>
+      <div id="content" tabIndex={-1} />
       {tab === 'explore' && (
         <SpeciesPicker
           species={species}
@@ -876,6 +982,7 @@ export default function Home() {
           tab === 'exam' ||
           tab === 'practical' ||
           tab === 'sims' ||
+          tab === 'providers' ||
           (tab === 'study' && challenge)
             ? { display: 'none' }
             : undefined
@@ -2150,16 +2257,32 @@ export default function Home() {
       {dental && (
         <DentalChart language={language} onClose={() => setDental(false)} />
       )}
-      {tab === 'practical' && (
-        <PracticalStudy
-          language={language}
-          onLesson={(topic, criterion) => {
-            setExamTarget({ topic, criterion });
-            setTab('exam');
-          }}
-        />
-      )}
-      {tab === 'sims' && <Simulations language={language} />}
+      <Suspense
+        fallback={
+          <p className="tab-loading">
+            {language === 'cs' ? 'Načítání…' : 'Loading…'}
+          </p>
+        }
+      >
+        {tab === 'practical' && (
+          <PracticalStudy
+            language={language}
+            onLesson={(topic, criterion) => {
+              setExamTarget({ topic, criterion });
+              setTab('exam');
+            }}
+          />
+        )}
+        {tab === 'sims' && (
+          <Simulations
+            key={jump}
+            language={language}
+            initial={simTarget.sim}
+            condition={simTarget.c}
+          />
+        )}
+        {tab === 'providers' && <Providers language={language} />}
+      </Suspense>
       {libraryEnabled && tab === 'library' && (
         <Suspense fallback={null}>
           <Library language={language} />
@@ -2170,29 +2293,39 @@ export default function Home() {
           <DornMovementStudy language={language} />
         </Suspense>
       )}
-      {tab === 'exam' && (
-        <ExamStudy
-          language={language}
-          initialTopic={examTarget?.topic}
-          initialCriterion={examTarget?.criterion}
-          initialScreen={examTarget?.screen}
-          onPractical={() => setTab('practical')}
-          onExplore={(id) => {
-            if (atlas?.parts.some((p) => p.id === id)) {
-              setSpecies('dog');
-              choose(id);
-              setTab('explore');
-              setState((s) => ({
-                ...s,
-                systems: ['bone', 'ligament'],
-                explode: 0,
-                reset: s.reset + 1,
-                view: 'three-quarter',
-              }));
-            }
-          }}
-        />
-      )}
+      <Suspense
+        fallback={
+          <p className="tab-loading">
+            {language === 'cs' ? 'Načítání…' : 'Loading…'}
+          </p>
+        }
+      >
+        {tab === 'exam' && (
+          <ExamStudy
+            language={language}
+            initialTopic={examTarget?.topic}
+            initialCriterion={examTarget?.criterion}
+            initialScreen={examTarget?.screen}
+            key={jump}
+            onPractical={() => setTab('practical')}
+            onSims={() => setTab('sims')}
+            onExplore={(id) => {
+              if (atlas?.parts.some((p) => p.id === id)) {
+                setSpecies('dog');
+                choose(id);
+                setTab('explore');
+                setState((s) => ({
+                  ...s,
+                  systems: ['bone', 'ligament'],
+                  explode: 0,
+                  reset: s.reset + 1,
+                  view: 'three-quarter',
+                }));
+              }
+            }}
+          />
+        )}
+      </Suspense>
       {/* Backdrop click closes the modal; Escape is handled natively (onCancel). */}
       {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions */}
       <dialog
@@ -2318,7 +2451,38 @@ export default function Home() {
           {t('Human Atlas · interface reference (MIT)')}{' '}
           <ArrowUpRight size={15} />
         </a>
+        {process.env.NEXT_PUBLIC_ATLAS_PRIVATE === '0' && (
+          <>
+            <h3>
+              {language === 'cs'
+                ? 'Pro poskytovatele kurzů'
+                : 'For course providers'}
+            </h3>
+            <button
+              className="providers-link"
+              onClick={() => {
+                setAbout(false);
+                setTab('providers');
+              }}
+            >
+              {language === 'cs'
+                ? 'Licence pro skupiny a ceny'
+                : 'Group licences and prices'}{' '}
+              <ChevronRight size={15} />
+            </button>
+          </>
+        )}
       </dialog>
+      {searching && (
+        <Suspense fallback={null}>
+          <GlobalSearch
+            atlas={view}
+            language={language}
+            onPick={pickResult}
+            onClose={() => setSearching(false)}
+          />
+        </Suspense>
+      )}
     </main>
   );
 }

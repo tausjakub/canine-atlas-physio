@@ -45,7 +45,7 @@ export function useChecklist(key: string, validIds: readonly string[]) {
   };
   return { checked, ready, error, toggle };
 }
-const criterionIds = examModules.flatMap((m) =>
+export const criterionIds = examModules.flatMap((m) =>
   m.sections.map((s) => `${m.id}.${s.criteria}`),
 );
 export default function StudyChecklist({

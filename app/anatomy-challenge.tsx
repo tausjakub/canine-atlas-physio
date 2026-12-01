@@ -1,7 +1,7 @@
 'use client';
 import { useMemo, useState } from 'react';
 import AnatomyScene from './scene';
-import { useEscape } from './sheet-dialog';
+import { leaveIf, useModal } from './sheet-dialog';
 import BookReading from './book-reading';
 import { type Atlas, initial, type SceneState } from './anatomy';
 import { type Language } from './i18n';
@@ -43,7 +43,6 @@ export default function AnatomyChallenge({
   onClose: () => void;
 }) {
   const e = (en: string, cs: string) => (language === 'cs' ? cs : en);
-  useEscape(onClose);
   const bones = useMemo(
     () => atlas.parts.filter((p) => p.system === 'bone'),
     [atlas],
@@ -92,6 +91,13 @@ export default function AnatomyChallenge({
     setChecked(false);
     setScene((s) => ({ ...initial, systems: ['bone'], reset: s.reset + 1 }));
   };
+  useModal(
+    leaveIf(
+      deck.length > 0 && !done && answers.length > 0,
+      language === 'cs',
+      onClose,
+    ),
+  );
   return (
     <section className="anatomy-challenge">
       <header className="challenge-heading">

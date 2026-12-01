@@ -3,13 +3,14 @@
 // cycle, breathing, spinal reflex arcs, the elbow lever and the stifle. Drawn
 // as illustrated SVG from simple formulas each frame; they show timing and
 // direction, not measured values.
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Pause, Play } from 'lucide-react';
 import type { Language } from './i18n';
 import { local } from './exam-data';
 import { simTopics, type SimGroup, type SimId } from './sim-data';
 import Conditions, { writeUrl } from './conditions';
 import { conditions } from './condition-data';
+import { recall, remember, simsStudiedKey } from './progress-store';
 import {
   AgeingSim,
   DiscSim,
@@ -2081,17 +2082,29 @@ function StifleSim({ t, e }: { t: number; e: E }) {
 // ---------------------------------------------------------------- page
 export default function Simulations({
   language,
-  initial = 'gait',
+  initial,
   condition,
 }: {
   language: Language;
+  /** Simulation to open (otherwise read from ?sim=, then the first one). */
   initial?: SimId;
   /** Condition article to open (otherwise read from ?c=). */
   condition?: string;
 }) {
   const cs = language === 'cs';
   const e: E = (en, c) => (cs ? c : en);
-  const [active, setActive] = useState<SimId>(initial);
+  const [requested] = useState(() => {
+    const id =
+      initial ??
+      (typeof window === 'undefined'
+        ? undefined
+        : new URLSearchParams(window.location.search).get('sim'));
+    return simTopics.find((x) => x.id === id)?.id;
+  });
+  const [active, setActive] = useState<SimId>(requested ?? 'gait');
+  const [studied, setStudied] = useState<string[]>([]);
+  // oxlint-disable-next-line react/react-compiler -- read browser-only storage after mount (static export)
+  useEffect(() => setStudied(recall(simsStudiedKey)), []);
   const [opened] = useState(
     () =>
       condition ??
@@ -2111,13 +2124,31 @@ export default function Simulations({
   const [speed, setSpeed] = useState(1);
   const t = useClock(playing, speed);
   const topic = simTopics.find((x) => x.id === active)!;
-  // The menu fills the first screen: bring the chosen model into view.
+  // The menu fills the first screen: bring the chosen model into view, and
+  // keep ?sim= in the address bar so a simulation can be shared.
   const show = (id: SimId) => {
     setActive(id);
+    const url = new URL(window.location.href);
+    url.searchParams.set('view', 'sims');
+    url.searchParams.set('sim', id);
+    url.searchParams.delete('c');
+    window.history.replaceState(null, '', url);
     requestAnimationFrame(() =>
       document.getElementById('sim-topic')?.scrollIntoView({ block: 'start' }),
     );
   };
+  // A link (or a search pick) to one simulation opens scrolled to it, with
+  // ?sim= or ?c= in the address bar so it can be shared.
+  useEffect(() => {
+    if (opened) return writeUrl(opened);
+    if (!requested) return;
+    const url = new URL(window.location.href);
+    url.searchParams.set('sim', requested);
+    window.history.replaceState(null, '', url);
+    requestAnimationFrame(() =>
+      document.getElementById('sim-topic')?.scrollIntoView({ block: 'start' }),
+    );
+  }, [requested, opened]);
   const props = { t, e, cs };
   const more = { ...props, playing, onManual: () => setPlaying(false) };
   const groups: [SimGroup, string][] = [
@@ -2200,6 +2231,11 @@ export default function Simulations({
                         {String(simTopics.indexOf(x) + 1).padStart(2, '0')}
                       </span>
                       {local(x.title, language)}
+                      {studied.includes(x.id) && (
+                        <small className="sim-done">
+                          {e('studied', 'prostudováno')}
+                        </small>
+                      )}
                     </button>
                   ))}
               </div>
@@ -2273,6 +2309,19 @@ export default function Simulations({
                   <p>{local(q.answer, language)}</p>
                 </details>
               ))}
+              <button
+                className="sim-studied"
+                aria-pressed={studied.includes(active)}
+                onClick={() =>
+                  setStudied(
+                    remember(simsStudiedKey, active, !studied.includes(active)),
+                  )
+                }
+              >
+                {studied.includes(active)
+                  ? e('Studied ✓', 'Prostudováno ✓')
+                  : e('Mark as studied', 'Označit jako prostudované')}
+              </button>
             </section>
             <aside className="theory-example">
               <h3>{e('Further reading', 'Další studium')}</h3>
