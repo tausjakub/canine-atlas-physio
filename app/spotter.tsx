@@ -4,6 +4,7 @@
 // kept in localStorage, so missed structures come back sooner.
 import { useEffect, useMemo, useState } from 'react';
 import AnatomyScene from './scene';
+import { useEscape } from './sheet-dialog';
 import { type Atlas, type System, initial, type SceneState } from './anatomy';
 import { type Language, normalizeSearch } from './i18n';
 import { structureName } from './study-notes';
@@ -103,6 +104,7 @@ export default function Spotter({
   onShare?: (results: { id: string; ok: boolean }[]) => Promise<boolean>;
 }) {
   const e = (en: string, cs: string) => (language === 'cs' ? cs : en);
+  useEscape(onClose);
   const deck = useMemo(
     () => ids.filter((id) => atlas.parts.some((p) => p.id === id)),
     [ids, atlas],

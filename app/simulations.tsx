@@ -2111,6 +2111,13 @@ export default function Simulations({
   const [speed, setSpeed] = useState(1);
   const t = useClock(playing, speed);
   const topic = simTopics.find((x) => x.id === active)!;
+  // The menu fills the first screen: bring the chosen model into view.
+  const show = (id: SimId) => {
+    setActive(id);
+    requestAnimationFrame(() =>
+      document.getElementById('sim-topic')?.scrollIntoView({ block: 'start' }),
+    );
+  };
   const props = { t, e, cs };
   const more = { ...props, playing, onManual: () => setPlaying(false) };
   const groups: [SimGroup, string][] = [
@@ -2167,10 +2174,9 @@ export default function Simulations({
           e={e}
           initial={opened}
           onSim={(id) => {
-            setActive(id);
             setMode('sims');
             writeUrl(null);
-            window.scrollTo?.({ top: 0 });
+            show(id);
           }}
         />
       ) : (
@@ -2188,7 +2194,7 @@ export default function Simulations({
                     <button
                       key={x.id}
                       aria-current={active === x.id ? 'page' : undefined}
-                      onClick={() => setActive(x.id)}
+                      onClick={() => show(x.id)}
                     >
                       <span>
                         {String(simTopics.indexOf(x) + 1).padStart(2, '0')}
@@ -2199,7 +2205,7 @@ export default function Simulations({
               </div>
             ))}
           </nav>
-          <article key={active}>
+          <article key={active} id="sim-topic">
             <h2>{local(topic.title, language)}</h2>
             <p className="further-lead">{local(topic.intro, language)}</p>
             <div className="sim-stage">

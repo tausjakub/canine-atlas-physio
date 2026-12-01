@@ -61,6 +61,7 @@ let values = [],
   lang = 'en';
 const hooks = {
   ...React,
+  useEffect: () => {},
   useMemo: (fn) => fn(),
   useState: (init) => {
     const n = cursor++;

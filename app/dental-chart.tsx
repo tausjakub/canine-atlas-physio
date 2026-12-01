@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { type Language } from './i18n';
 import { shuffle } from './quiz-engine';
 import { toothShape } from './tooth-shapes';
+import { useEscape } from './sheet-dialog';
 
 type Species = 'dog' | 'cat' | 'rabbit' | 'ferret' | 'guinea_pig';
 // Tooth positions present per arch (upper, lower), by Triadan position number.
@@ -84,6 +85,7 @@ export default function DentalChart({
 }) {
   const cs = language === 'cs',
     e = (en: string, c: string) => (cs ? c : en);
+  useEscape(onClose);
   const [sp, setSp] = useState<Species>('dog'),
     [picked, setPicked] = useState<string | null>(null),
     [ask, setAsk] = useState<string[]>([]),

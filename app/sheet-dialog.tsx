@@ -5,6 +5,15 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Printer, X } from 'lucide-react';
 
+/** Close an overlay on Escape (shared by the modal quiz overlays). */
+export function useEscape(onClose: () => void) {
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [onClose]);
+}
+
 export type SheetFigure = {
   image: string;
   marks: { x: number; y: number; name: string; latin?: string }[];
@@ -28,11 +37,7 @@ export default function SheetDialog({
   onClose: () => void;
 }) {
   const [keyShown, setKeyShown] = useState(true);
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', esc);
-    return () => window.removeEventListener('keydown', esc);
-  }, [onClose]);
+  useEscape(onClose);
   return createPortal(
     <div className="sheet-backdrop">
       <div
