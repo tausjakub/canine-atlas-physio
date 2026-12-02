@@ -21,10 +21,11 @@ import StudyChecklist from './study-checklist';
 import TheoryChapter, { theorySearchText } from './theory-chapter';
 import FurtherStudy from './further-study';
 import ExamDay from './exam-day';
+import Progress from './progress';
 // The personal course plan holds the owner's own dates and venues: private build only.
-const showPlan = process.env.NEXT_PUBLIC_ATLAS_PRIVATE !== '0';
+const showPlan = process.env.NEXT_PUBLIC_ATLAS_OWNER !== '0';
 const PersonalPlan =
-  process.env.NEXT_PUBLIC_ATLAS_PRIVATE !== '0'
+  process.env.NEXT_PUBLIC_ATLAS_OWNER !== '0'
     ? lazy(() => import('./personal-plan'))
     : () => null;
 const progressKey = 'canine-atlas-exam-reviewed-v1';
@@ -32,6 +33,7 @@ export default function ExamStudy({
   language,
   onExplore,
   onPractical,
+  onSims,
   initialTopic = 'anatomy',
   initialCriterion,
   initialScreen = 'lessons',
@@ -39,9 +41,11 @@ export default function ExamStudy({
   language: Language;
   onExplore: (id: string) => void;
   onPractical?: () => void;
+  /** Open the Simulations tab (from "My progress"). */
+  onSims?: () => void;
   initialTopic?: string;
   initialCriterion?: string;
-  initialScreen?: 'lessons' | 'topics' | 'exam-day' | 'plan';
+  initialScreen?: 'lessons' | 'topics' | 'exam-day' | 'plan' | 'progress';
 }) {
   const e = (en: string, cs: string) => (language === 'cs' ? cs : en);
   const [active, setActive] = useState(initialTopic),
@@ -50,7 +54,7 @@ export default function ExamStudy({
     [storageReady, setStorageReady] = useState(false),
     [storageError, setStorageError] = useState(false);
   const [screen, setScreen] = useState<
-    'lessons' | 'topics' | 'quiz' | 'exam-day' | 'plan'
+    'lessons' | 'topics' | 'quiz' | 'exam-day' | 'plan' | 'progress'
   >(initialScreen === 'plan' && !showPlan ? 'lessons' : initialScreen);
   useEffect(() => {
     try {
@@ -233,6 +237,26 @@ export default function ExamStudy({
           </span>
           <ChevronRight size={16} />
         </button>
+        <button
+          className="exam-test-entry"
+          aria-pressed={screen === 'progress'}
+          onClick={() => {
+            setScreen('progress');
+            revealLesson();
+          }}
+        >
+          <Check size={18} />
+          <span>
+            {e('My progress', 'Můj postup')}
+            <small>
+              {e(
+                'Everything you have practised, in one place',
+                'Vše, co jste procvičili, na jednom místě',
+              )}
+            </small>
+          </span>
+          <ChevronRight size={16} />
+        </button>
         <div className="exam-progress">
           <span>
             {e(
@@ -332,6 +356,17 @@ export default function ExamStudy({
               }}
             />
           </Suspense>
+        )}
+        {screen === 'progress' && (
+          <Progress
+            language={language}
+            onOpen={(target) => {
+              if (target === 'practical') onPractical?.();
+              else if (target === 'sims') onSims?.();
+              else setScreen(target);
+              revealLesson();
+            }}
+          />
         )}
         {screen === 'exam-day' && (
           <ExamDay

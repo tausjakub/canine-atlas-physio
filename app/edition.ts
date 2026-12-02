@@ -8,3 +8,7 @@ export const libraryEnabled = process.env.NEXT_PUBLIC_ATLAS_LIBRARY !== '0';
 
 /** Build served behind the authentication Worker (shows the logout control). */
 export const privateEdition = process.env.NEXT_PUBLIC_ATLAS_PRIVATE !== '0';
+
+/** Owner's private build only: Dorn course material and the personal plan.
+ * Off in the public demo and in the cohort edition sold to course providers. */
+export const ownerContent = process.env.NEXT_PUBLIC_ATLAS_OWNER !== '0';

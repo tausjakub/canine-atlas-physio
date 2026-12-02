@@ -16,8 +16,10 @@
     "validate": "node scripts/validate-all.mjs",
     "typecheck": "tsc --noEmit",
     "check:pages": "node scripts/check-pages.mjs",
+    "check:clicks": "node scripts/click-check.mjs",
     "configure:private": "node scripts/configure-private.mjs",
     "build:private": "node scripts/build-private.mjs",
+    "build:cohort": "node scripts/build-private.mjs --cohort",
     "preview:private": "node scripts/serve-private.mjs",
     "check:private": "node scripts/validate-private.mjs",
     "deploy:private": "wrangler deploy --config wrangler.private.jsonc"

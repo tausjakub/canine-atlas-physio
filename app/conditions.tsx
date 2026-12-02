@@ -1,7 +1,8 @@
 'use client';
 // Condition reference: searchable list of diseases and injuries, each opening
 // an illustrated article with links to its simulation and the 3D atlas.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { conditionsReadKey, remember } from './progress-store';
 import { ArrowLeft, Box, Activity } from 'lucide-react';
 import { normalizeSearch, type Language } from './i18n';
 import { local } from './exam-data';
@@ -46,6 +47,8 @@ function Article({
   onBack: () => void;
   onSim: (id: SimId) => void;
 }) {
+  // Opening an article counts as read for "My progress".
+  useEffect(() => void remember(conditionsReadKey, c.id), [c.id]);
   const sim = c.sim && simTopics.find((s) => s.id === c.sim);
   const part = c.parts?.[0];
   const layers = [...new Set(['bone', ...(c.parts ?? []).map(layerOf)])].join(

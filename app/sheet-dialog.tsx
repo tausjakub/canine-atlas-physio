@@ -1,18 +1,69 @@
 'use client';
 // Labelled sheet / region handout: snapshots of the viewer with numbered
 // structures and a key, shown over the app and printable from there.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Printer, X } from 'lucide-react';
 
-/** Close an overlay on Escape (shared by the modal quiz overlays). */
-export function useEscape(onClose: () => void) {
+const focusable =
+  'button:not([disabled]), [href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
+
+/**
+ * Modal overlay behaviour shared by the sheet and the quiz overlays: focus
+ * moves into the overlay, Tab cycles inside it, Escape calls onClose (none:
+ * Escape is ignored) and focus returns to the opener on close.
+ */
+export function useModal<T extends HTMLElement>(onClose?: () => void) {
+  const ref = useRef<T>(null);
+  // Read during the first render: an autoFocus input inside the overlay has
+  // already taken focus by the time effects run.
+  const [opener] = useState(() =>
+    typeof document === 'undefined'
+      ? null
+      : (document.activeElement as HTMLElement | null),
+  );
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', esc);
-    return () => window.removeEventListener('keydown', esc);
+    const box = ref.current;
+    if (box && !box.contains(document.activeElement))
+      (box.querySelector<HTMLElement>(focusable) ?? box).focus();
+    return () => opener?.focus?.();
+  }, [opener]);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') return onClose?.();
+      const box = ref.current;
+      if (e.key !== 'Tab' || !box) return;
+      const items = [...box.querySelectorAll<HTMLElement>(focusable)].filter(
+        (el) => el.getClientRects().length,
+      );
+      if (!items.length) return;
+      const first = items[0],
+        last = items[items.length - 1],
+        at = document.activeElement;
+      if (e.shiftKey ? at === first || !box.contains(at) : at === last) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      }
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
   }, [onClose]);
+  return ref;
 }
+
+/** Escape handler for quizzes: asks before dropping answers given this round. */
+export const leaveIf =
+  (busy: boolean, cs: boolean, close: () => void) => () => {
+    if (
+      !busy ||
+      window.confirm(
+        cs
+          ? 'Opustit kvíz? Odpovědi z tohoto kola se ztratí.'
+          : 'Leave the quiz? Answers from this round will be lost.',
+      )
+    )
+      close();
+  };
 
 export type SheetFigure = {
   image: string;
@@ -37,10 +88,12 @@ export default function SheetDialog({
   onClose: () => void;
 }) {
   const [keyShown, setKeyShown] = useState(true);
-  useEscape(onClose);
+  const box = useModal<HTMLDivElement>(onClose);
   return createPortal(
     <div className="sheet-backdrop">
       <div
+        ref={box}
+        tabIndex={-1}
         className="sheet-panel"
         role="dialog"
         aria-modal="true"

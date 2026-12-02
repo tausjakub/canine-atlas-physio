@@ -239,6 +239,227 @@ assert(workflow.includes('build:private'));
   const agg = await (await results(new Request(u), e, u)).json();
   assert.deepEqual(agg, { Femoris_L: [1, 1] });
 }
+// Cohort licences: access codes, end dates, revocation, seats, branding.
+{
+  const kv = () => {
+    const store = new Map();
+    return {
+      get: async (k) => store.get(k) ?? null,
+      put: async (k, v) => void store.set(k, v),
+    };
+  };
+  const now = Math.floor(Date.parse('2027-03-01T12:00:00Z') / 1000),
+    clock = { now },
+    licence = {
+      id: 'acme-2027a',
+      provider: 'Acme Physio',
+      cohort: 'Spring 2027',
+      verifier: await passwordVerifier('s3cret-cohort'),
+      expires: '2027-06-30',
+      seats: 2,
+      brand: { name: 'Acme Physio', accent: '#3366aa' },
+    },
+    cohortEnv = (list, extra = {}) => ({
+      ATLAS_SESSION_SECRET: env.ATLAS_SESSION_SECRET,
+      ATLAS_LICENCES: JSON.stringify(list),
+      ATLAS_SEATS: seats,
+      ATLAS_RESULTS: kv(),
+      ...extra,
+    }),
+    seats = kv();
+  const e = cohortEnv([licence]);
+  const ask = (url, options, config = e, at = clock) =>
+    gate(new Request(origin + url, options), config, serve, at);
+  const sessionOf = (res) =>
+    res.headers
+      .getSetCookie()
+      .find((c) => c.startsWith('__Host-atlas_session='))
+      .split(';')[0];
+  const deviceOf = (res) =>
+    res.headers
+      .getSetCookie()
+      .find((c) => c.startsWith('__Host-atlas_device='))
+      ?.split(';')[0];
+  // A licence alone is a valid configuration (no owner password needed).
+  assert.equal((await ask('/', {})).status, 401);
+  assert.equal(
+    (await ask('/_auth/login', post('acme-2027a.wrong'))).status,
+    401,
+  );
+  assert.equal(
+    (await ask('/_auth/login', post('Fixture-only-password-2026'))).status,
+    401,
+    'The owner password does not open a cohort-only deployment',
+  );
+  const ok = await ask('/_auth/login', post('acme-2027a.s3cret-cohort'));
+  assert.equal(ok.status, 303);
+  const session = sessionOf(ok),
+    device = deviceOf(ok);
+  assert(device, 'A licence login sets a device cookie');
+  const maxAge = Number(/Max-Age=(\d+)/.exec(ok.headers.getSetCookie()[1])[1]);
+  assert(maxAge <= 8 * 3600);
+  const info = await (
+    await ask('/_auth/session', { headers: { cookie: session } })
+  ).json();
+  assert.deepEqual(info, {
+    authenticated: true,
+    licence: {
+      provider: 'Acme Physio',
+      cohort: 'Spring 2027',
+      expires: '2027-06-30',
+    },
+  });
+  const brand = await ask('/branding.json', { headers: { cookie: session } });
+  assert.deepEqual(await brand.json(), licence.brand);
+  // Results are kept per licence.
+  await ask('/_api/results', {
+    method: 'POST',
+    headers: { cookie: session, origin, 'content-type': 'application/json' },
+    body: JSON.stringify({ results: [{ id: 'Femoris_L', ok: true }] }),
+  });
+  assert.equal(
+    await e.ATLAS_RESULTS.get('aggregate:acme-2027a'),
+    '{"Femoris_L":[1,0]}',
+  );
+  assert.equal(await e.ATLAS_RESULTS.get('aggregate'), null);
+  // Seats: the same device logs in again; a second device fits; a third does not.
+  const again = await ask(
+    '/_auth/login',
+    post('acme-2027a.s3cret-cohort', '/', { cookie: device }),
+  );
+  assert.equal(again.status, 303);
+  assert.equal(deviceOf(again), device);
+  assert.equal(
+    (await ask('/_auth/login', post('acme-2027a.s3cret-cohort'))).status,
+    303,
+  );
+  const full = await ask('/_auth/login', post('acme-2027a.s3cret-cohort'));
+  assert.equal(full.status, 403);
+  assert((await full.text()).includes('seats'));
+  // The session ends with the licence: end date, revocation and rotation.
+  const ended = { now: Math.floor(Date.parse('2027-07-01T00:00:01Z') / 1000) };
+  assert.equal(
+    (await ask('/', { headers: { cookie: session } }, e, ended)).status,
+    401,
+  );
+  assert.equal(
+    (
+      await ask(
+        '/_auth/login',
+        post('acme-2027a.s3cret-cohort', '/', { cookie: device }),
+        e,
+        ended,
+      )
+    ).status,
+    403,
+  );
+  const lastDay = {
+    now: Math.floor(Date.parse('2027-06-30T23:00:00Z') / 1000),
+  };
+  const late = await ask(
+    '/_auth/login',
+    post('acme-2027a.s3cret-cohort', '/', { cookie: device }),
+    e,
+    lastDay,
+  );
+  assert(
+    Number(/Max-Age=(\d+)/.exec(late.headers.getSetCookie()[1])[1]) <= 3600,
+    'A session never outlives its licence',
+  );
+  const revoked = cohortEnv([{ ...licence, revoked: true }]);
+  assert.equal(
+    (await ask('/', { headers: { cookie: session } }, revoked)).status,
+    401,
+  );
+  const rotated = cohortEnv([
+    { ...licence, verifier: await passwordVerifier('new-code') },
+  ]);
+  assert.equal(
+    (await ask('/', { headers: { cookie: session } }, rotated)).status,
+    401,
+  );
+  assert.equal(
+    (await ask('/', { headers: { cookie: session } })).status,
+    206,
+    'An active licence session reaches assets',
+  );
+  // Owner password and licences side by side.
+  const both = cohortEnv([licence], {
+    ATLAS_PASSWORD_VERIFIER: env.ATLAS_PASSWORD_VERIFIER,
+  });
+  assert.equal((await ask('/_auth/login', post(password), both)).status, 303);
+  // Malformed licences are ignored, never trusted.
+  assert.equal(
+    (await ask('/', {}, cohortEnv([{ id: 'x', verifier: 'nope' }]))).status,
+    503,
+  );
+}
+{
+  // Subscriptions: `licence.mjs renew` extends the paid-through date.
+  const { execFileSync } = await import('node:child_process'),
+    os = await import('node:os'),
+    path = await import('node:path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-licence-')),
+    script = path.resolve('scripts/licence.mjs'),
+    run = (...args) =>
+      execFileSync(process.execPath, [script, ...args], {
+        cwd: dir,
+        encoding: 'utf8',
+        stdio: 'pipe',
+      }),
+    stored = () =>
+      JSON.parse(
+        fs
+          .readFileSync(path.join(dir, '.env.private.local'), 'utf8')
+          .match(/^ATLAS_LICENCES=(.*)$/m)[1],
+      );
+  const addMonths = (n) => {
+    const d = new Date();
+    d.setUTCMonth(d.getUTCMonth() + n);
+    return d.toISOString().slice(0, 10);
+  };
+  try {
+    const nextYear = new Date().getUTCFullYear() + 1;
+    run(
+      'add',
+      '--id',
+      'sub-a',
+      '--provider',
+      'A',
+      '--expires',
+      `${nextYear}-01-31`,
+    );
+    run('renew', '--id', 'sub-a');
+    assert.equal(stored()[0].expires, `${nextYear}-02-28`, 'Month end clamps');
+    run('renew', '--id', 'sub-a', '--months', '12');
+    assert.equal(stored()[0].expires, `${nextYear + 1}-02-28`);
+    // A lapsed subscription restarts from today, not from its old end.
+    const file = path.join(dir, '.env.private.local'),
+      text = fs.readFileSync(file, 'utf8');
+    fs.writeFileSync(
+      file,
+      text.replace(/"expires":"[^"]+"/, '"expires":"2020-01-15"'),
+    );
+    run('renew', '--id', 'sub-a');
+    const now = new Date().getUTCDate();
+    if (now <= 28) assert.equal(stored()[0].expires, addMonths(1));
+    run('add', '--id', 'sub-b', '--provider', 'B');
+    if (now <= 28)
+      assert.equal(
+        stored()[1].expires,
+        addMonths(1),
+        'Default term is one month',
+      );
+    assert.throws(
+      () => run('renew', '--id', 'sub-b', '--months', '13'),
+      /1 to 12/,
+    );
+    run('revoke', '--id', 'sub-b');
+    assert.throws(() => run('renew', '--id', 'sub-b'), /is revoked/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
 console.log(
-  'PASS: fail-closed auth, no pre-login assets, password verification, signed secure sessions, expiry/rotation/tampering, safe redirects, CSRF origins, body limit, login throttling, logout, private deployment routing, anonymous results endpoint.',
+  'PASS: fail-closed auth, no pre-login assets, password verification, signed secure sessions, expiry/rotation/tampering, safe redirects, CSRF origins, body limit, login throttling, logout, private deployment routing, anonymous results endpoint, cohort licences (codes, end dates, revocation, rotation, seats, branding, per-cohort results), subscription renewals.',
 );

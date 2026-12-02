@@ -34,9 +34,9 @@ export async function passwordVerifier(
   );
   return `pbkdf2-sha256$${iterations}$${to64(salt)}$${to64(hash)}`;
 }
-function validConfig(env) {
+function validVerifier(verifier) {
   try {
-    const p = env.ATLAS_PASSWORD_VERIFIER?.split('$');
+    const p = verifier?.split('$');
     return (
       p?.length === 4 &&
       p[0] === 'pbkdf2-sha256' &&
@@ -44,8 +44,45 @@ function validConfig(env) {
       Number(p[1]) >= 100000 &&
       Number(p[1]) <= 1000000 &&
       from64(p[2]).length >= 16 &&
-      from64(p[3]).length === 32 &&
-      from64(env.ATLAS_SESSION_SECRET).length >= 32
+      from64(p[3]).length === 32
+    );
+  } catch {
+    return false;
+  }
+}
+// Cohort licences (ATLAS_LICENCES, a JSON array). Each one:
+//   { id, provider, cohort, verifier, expires: 'YYYY-MM-DD', seats?, brand?, revoked? }
+// An access code is "<id>.<secret>": the id picks the licence and the secret
+// is checked against its PBKDF2 verifier. Access ends after the expiry day (UTC).
+const licenceId = /^[a-z0-9][a-z0-9-]{1,39}$/;
+export function licences(env) {
+  try {
+    const list = JSON.parse(env.ATLAS_LICENCES || '[]');
+    return Array.isArray(list)
+      ? list.filter(
+          (l) =>
+            l &&
+            licenceId.test(l.id) &&
+            typeof l.provider === 'string' &&
+            /^\d{4}-\d{2}-\d{2}$/.test(l.expires) &&
+            validVerifier(l.verifier),
+        )
+      : [];
+  } catch {
+    return [];
+  }
+}
+export const licenceEnd = (l) =>
+  Math.floor(Date.parse(l.expires + 'T23:59:59Z') / 1000);
+function activeLicence(env, id, now) {
+  const l = licences(env).find((x) => x.id === id);
+  return l && !l.revoked && licenceEnd(l) > now ? l : undefined;
+}
+function validConfig(env) {
+  try {
+    return (
+      from64(env.ATLAS_SESSION_SECRET).length >= 32 &&
+      (validVerifier(env.ATLAS_PASSWORD_VERIFIER) || licences(env).length > 0)
     );
   } catch {
     return false;
@@ -100,15 +137,16 @@ export function safeNext(value, origin) {
     return '/';
   }
 }
-async function issueSession(env, origin, now) {
+async function issueSession(env, origin, now, licence) {
   const payload = to64(
     encoder.encode(
       JSON.stringify({
         iat: now,
-        exp: now + TTL,
+        exp: Math.min(now + TTL, licence ? licenceEnd(licence) : Infinity),
         aud: origin,
-        ver: await revision(env.ATLAS_PASSWORD_VERIFIER),
+        ver: await revision(licence?.verifier ?? env.ATLAS_PASSWORD_VERIFIER),
         nonce: to64(crypto.getRandomValues(new Uint8Array(18))),
+        ...(licence ? { lic: licence.id } : {}),
       }),
     ),
   );
@@ -145,19 +183,42 @@ async function sessionValid(request, env, name, now) {
     )
       return false;
     const p = JSON.parse(new TextDecoder().decode(from64(parts[0])));
-    return (
-      Number.isInteger(p.iat) &&
+    // A revoked, expired or rotated licence ends its sessions at once.
+    const licence = p.lic === undefined ? null : activeLicence(env, p.lic, now);
+    if (licence === undefined) return false;
+    const verifier = licence ? licence.verifier : env.ATLAS_PASSWORD_VERIFIER;
+    return Number.isInteger(p.iat) &&
       Number.isInteger(p.exp) &&
       p.iat <= now + 30 &&
       p.iat > now - TTL &&
       p.exp > now &&
       p.exp <= p.iat + TTL &&
       p.aud === new URL(request.url).origin &&
-      p.ver === (await revision(env.ATLAS_PASSWORD_VERIFIER))
-    );
+      validVerifier(verifier) &&
+      p.ver === (await revision(verifier))
+      ? { licence }
+      : false;
   } catch {
     return false;
   }
+}
+// Seat cap: each browser gets a random device id; a licence admits at most
+// `seats` devices, kept in KV (ATLAS_SEATS). Without the binding there is no cap.
+async function takeSeat(env, licence, device, now) {
+  if (!licence.seats || !env.ATLAS_SEATS) return true;
+  // shortcut: KV is eventually consistent, so two devices logging in at the
+  // same moment can both take the last seat; fine for a commercial cap.
+  try {
+    const key = 'seats:' + licence.id,
+      devices = JSON.parse((await env.ATLAS_SEATS.get(key)) || '{}');
+    if (!(device in devices) && Object.keys(devices).length >= licence.seats)
+      return false;
+    devices[device] = now;
+    await env.ATLAS_SEATS.put(key, JSON.stringify(devices));
+  } catch {
+    // A KV outage must not lock a paying group out: the cap is not security.
+  }
+  return true;
 }
 // no-referrer also turns Origin into "null" on native HTML form submissions,
 // which makes our strict same-origin login/logout checks reject the browser.
@@ -174,6 +235,7 @@ function response(body, status = 200, headers = {}) {
     headers: { ...baseHeaders, ...headers },
   });
 }
+// error: false, true (wrong password or code), 'expired' or 'seats'.
 function login(next, error = false, status = 200) {
   return response(loginPage(next, error), status, {
     'Content-Type': 'text/html; charset=utf-8',
@@ -281,7 +343,8 @@ async function rangedAsset(asset, request, knownSize) {
 // Class dashboard: anonymous, opt-in spotter results per structure for the
 // cohort, kept as one aggregate in the ATLAS_RESULTS KV namespace (no names,
 // no per-student records). Without the binding the endpoint reports 501.
-export async function results(request, env, url) {
+export async function results(request, env, url, licence = null) {
+  const key = licence ? 'aggregate:' + licence.id : 'aggregate';
   const json = (body, status = 200) =>
     response(JSON.stringify(body), status, {
       'Content-Type': 'application/json',
@@ -289,7 +352,7 @@ export async function results(request, env, url) {
     });
   if (!env.ATLAS_RESULTS) return json({ error: 'not configured' }, 501);
   const read = async () =>
-    JSON.parse((await env.ATLAS_RESULTS.get('aggregate')) || '{}');
+    JSON.parse((await env.ATLAS_RESULTS.get(key)) || '{}');
   if (request.method === 'GET') return json(await read());
   if (request.method !== 'POST')
     return response('Method not allowed', 405, { Allow: 'GET, POST' });
@@ -317,7 +380,7 @@ export async function results(request, env, url) {
     const [right, wrong] = agg[item.id] ?? [0, 0];
     agg[item.id] = item.ok ? [right + 1, wrong] : [right, wrong + 1];
   }
-  await env.ATLAS_RESULTS.put('aggregate', JSON.stringify(agg));
+  await env.ATLAS_RESULTS.put(key, JSON.stringify(agg));
   return json({ saved: items.length });
 }
 
@@ -344,7 +407,9 @@ export async function gate(
   const name = local ? 'atlas_session' : '__Host-atlas_session',
     cookie = (token) =>
       `${name}=${token}; Path=/; HttpOnly; SameSite=Strict${local ? '' : '; Secure'}`;
-  const authenticated = await sessionValid(request, env, name, now);
+  const session = await sessionValid(request, env, name, now),
+    authenticated = !!session,
+    licence = session ? session.licence : null;
   if (url.pathname === '/_auth/login') {
     if (request.method === 'GET')
       return login(safeNext(url.searchParams.get('next'), url.origin));
@@ -374,17 +439,51 @@ export async function gate(
     const form = new URLSearchParams(text),
       next = safeNext(form.get('next'), url.origin),
       password = form.get('password') || '';
-    if (
-      !password ||
-      password.length > 256 ||
+    if (!password || password.length > 256) return login(next, true, 401);
+    // "<licence id>.<secret>" is a cohort code; anything else the owner password.
+    const dot = password.indexOf('.'),
+      coded =
+        dot > 0 && licences(env).find((l) => l.id === password.slice(0, dot));
+    let granted = null;
+    if (coded) {
+      if (!(await verifyPassword(password.slice(dot + 1), coded.verifier)))
+        return login(next, true, 401);
+      if (coded.revoked || licenceEnd(coded) <= now)
+        return login(next, 'expired', 403);
+      granted = coded;
+    } else if (
+      !validVerifier(env.ATLAS_PASSWORD_VERIFIER) ||
       !(await verifyPassword(password, env.ATLAS_PASSWORD_VERIFIER))
     )
       return login(next, true, 401);
-    return response(null, 303, {
-      Location: next,
-      'Set-Cookie':
-        cookie(await issueSession(env, url.origin, now)) + `; Max-Age=${TTL}`,
-    });
+    const headers = new Headers(baseHeaders);
+    headers.set('Location', next);
+    if (granted) {
+      const deviceName = local ? 'atlas_device' : '__Host-atlas_device',
+        known = request.headers
+          .get('cookie')
+          ?.split(';')
+          .map((s) => s.trim())
+          .find((s) => s.startsWith(deviceName + '='))
+          ?.slice(deviceName.length + 1),
+        device =
+          known && /^[\w-]{16,64}$/.test(known)
+            ? known
+            : to64(crypto.getRandomValues(new Uint8Array(18)));
+      if (!(await takeSeat(env, granted, device, now)))
+        return login(next, 'seats', 403);
+      headers.append(
+        'Set-Cookie',
+        `${deviceName}=${device}; Path=/; HttpOnly; SameSite=Strict${local ? '' : '; Secure'}; Max-Age=34560000`,
+      );
+    }
+    const token = await issueSession(env, url.origin, now, granted);
+    headers.append(
+      'Set-Cookie',
+      cookie(token) +
+        `; Max-Age=${Math.min(TTL, granted ? licenceEnd(granted) - now : TTL)}`,
+    );
+    return new Response(null, { status: 303, headers });
   }
   if (url.pathname === '/_auth/logout') {
     if (request.method !== 'POST')
@@ -399,7 +498,18 @@ export async function gate(
   }
   if (url.pathname === '/_auth/session')
     return response(
-      JSON.stringify({ authenticated }),
+      JSON.stringify({
+        authenticated,
+        ...(licence
+          ? {
+              licence: {
+                provider: licence.provider,
+                cohort: licence.cohort ?? '',
+                expires: licence.expires,
+              },
+            }
+          : {}),
+      }),
       authenticated ? 200 : 401,
       { 'Content-Type': 'application/json' },
     );
@@ -416,7 +526,13 @@ export async function gate(
           { 'Content-Type': 'text/plain; charset=utf-8' },
         );
   }
-  if (url.pathname === '/_api/results') return results(request, env, url);
+  if (url.pathname === '/_api/results')
+    return results(request, env, url, licence);
+  // Each licence brings its provider's branding (the app reads /branding.json).
+  if (url.pathname === '/branding.json' && licence?.brand)
+    return response(JSON.stringify(licence.brand), 200, {
+      'Content-Type': 'application/json',
+    });
   if (request.method !== 'GET' && request.method !== 'HEAD')
     return response('Method not allowed', 405, { Allow: 'GET, HEAD' });
   const asset = await rangedAsset(

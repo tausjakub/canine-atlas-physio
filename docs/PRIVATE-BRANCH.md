@@ -81,3 +81,49 @@ protected preview is restarted.
 
 Authoritative hosting reference:
 https://developers.cloudflare.com/workers/static-assets/routing/worker-script/
+
+## Cohort licences
+
+The edition sold to course providers (see `docs/BUSINESS-MODEL.md`) is built
+with `npm run build:cohort`. It is gated and branded like the private build but
+contains no book library, Dorn course material or personal plan;
+`scripts/check-pages.mjs` fails the build if any of them leak in.
+
+Each provider group gets its own access code instead of the owner password:
+
+```sh
+node scripts/licence.mjs add --id acme-2027a --provider "Acme Physio" \
+  --cohort "Spring 2027" --months 1 --seats 60 \
+  --brand-accent "#3366aa"            # prints the code once: acme-2027a.XXXX-XXXX-XXXX-XXXX
+node scripts/licence.mjs renew --id acme-2027a   # after a payment: +1 month (--months 12 for a year)
+node scripts/licence.mjs list
+node scripts/licence.mjs rotate --id acme-2027a   # new code, old sessions end
+node scripts/licence.mjs revoke --id acme-2027a   # sessions end on the next request
+node scripts/licence.mjs export | npx wrangler secret put ATLAS_LICENCES --config wrangler.private.jsonc
+```
+
+- Licences are stored in the ignored `.env.private.local` as `ATLAS_LICENCES`
+  (salted PBKDF2 verifiers only). `npm run preview:private` picks them up.
+- A licence alone is a valid configuration: a cohort deployment does not need
+  the owner password. The owner password does not open a cohort deployment
+  unless `ATLAS_PASSWORD_VERIFIER` is also set there.
+- Sessions last at most eight hours and never past the licence's end date
+  (23:59:59 UTC on `expires`).
+- Seats: bind a KV namespace as `ATLAS_SEATS` to cap devices per licence (a
+  random device cookie per browser). Without the binding there is no cap.
+- Class dashboard: with the `ATLAS_RESULTS` KV binding, results are kept per
+  licence (`aggregate:<id>`), so a provider sees only its own group.
+- Branding: the licence's `brand` (name, accent, logo path) is served as
+  `/branding.json`. A logo file must be part of the build (for example
+  `public/brand/acme.png`).
+- `ATLAS_SALES_CONTACT` (e-mail or https link) at demo build time shows the
+  "Request a licence" button on `?view=providers`.
+
+Add the KV bindings to `wrangler.private.jsonc` once the namespaces exist:
+
+```jsonc
+"kv_namespaces": [
+  { "binding": "ATLAS_SEATS", "id": "<namespace id>" },
+  { "binding": "ATLAS_RESULTS", "id": "<namespace id>" }
+]
+```

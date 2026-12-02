@@ -5,7 +5,6 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import React from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'),
   require = createRequire(import.meta.url);
 function loader(react = React) {
@@ -62,6 +61,7 @@ let values = [],
 const hooks = {
   ...React,
   useEffect: () => {},
+  useRef: (current = null) => ({ current }),
   useMemo: (fn) => fn(),
   useState: (init) => {
     const n = cursor++;

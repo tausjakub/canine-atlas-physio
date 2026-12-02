@@ -7,7 +7,7 @@ import { type Language } from './i18n';
 import Spotter from './spotter';
 import ClickQuiz, { connectionRounds, misplacedRounds } from './click-quiz';
 import DentalChart from './dental-chart';
-import { useEscape } from './sheet-dialog';
+import { useModal } from './sheet-dialog';
 import { shuffle } from './quiz-engine';
 
 const sections = [
@@ -30,7 +30,6 @@ export default function ExamSim({
   onClose: () => void;
 }) {
   const e = (en: string, cs: string) => (language === 'cs' ? cs : en);
-  useEscape(onClose);
   const [step, setStep] = useState(-1),
     [scores, setScores] = useState<[number, number][]>([]);
   const spotIds = useMemo(
@@ -54,6 +53,9 @@ export default function ExamSim({
     setScores((s) => [...s, [score, total ?? 0]]);
     setStep((n) => n + 1);
   };
+  const box = useModal<HTMLDivElement>(
+    step < 0 || step > 3 ? onClose : undefined,
+  );
   if (step === 0)
     return (
       <Spotter
@@ -89,6 +91,8 @@ export default function ExamSim({
   const total = scores.reduce((a, [s, t]) => [a[0] + s, a[1] + t], [0, 0]);
   return (
     <div
+      ref={box}
+      tabIndex={-1}
       className="spotter-overlay"
       role="dialog"
       aria-modal="true"

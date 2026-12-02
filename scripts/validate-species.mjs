@@ -50,17 +50,6 @@ const load = loader(),
   { poseMatrix, posePoint, bindSoftVertices, deformSoftVertices, poseRig } =
     load('poses'),
   { isShown } = load('anatomy');
-function find(node, predicate) {
-  if (Array.isArray(node)) {
-    for (const n of node) {
-      const f = find(n, predicate);
-      if (f) return f;
-    }
-  } else if (node && typeof node === 'object') {
-    if (predicate(node)) return node;
-    return find(node.props?.children, predicate);
-  }
-}
 const projections = [];
 for (const species of ['cat', 'rabbit', 'ferret', 'guinea_pig']) {
   const atlas = JSON.parse(

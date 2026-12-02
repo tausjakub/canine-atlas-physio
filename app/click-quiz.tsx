@@ -3,7 +3,7 @@
 // node drains this region?" and "find the bone that is out of place".
 import { useState } from 'react';
 import AnatomyScene from './scene';
-import { useEscape } from './sheet-dialog';
+import { leaveIf, useModal } from './sheet-dialog';
 import {
   type Atlas,
   type Part,
@@ -153,7 +153,6 @@ export default function ClickQuiz({
   onClose: (score?: number, total?: number) => void;
 }) {
   const e = (en: string, cs: string) => (language === 'cs' ? cs : en);
-  useEscape(onClose);
   const [i, setI] = useState(0),
     [score, setScore] = useState(0),
     [result, setResult] = useState<boolean | null>(null);
@@ -177,8 +176,17 @@ export default function ClickQuiz({
     setResult(null);
     setScene((s) => stateFor(rounds[i + 1], s.reset + 1));
   };
+  const box = useModal<HTMLDivElement>(
+    leaveIf(
+      i < rounds.length && (i > 0 || result !== null),
+      language === 'cs',
+      () => onClose(),
+    ),
+  );
   return (
     <div
+      ref={box}
+      tabIndex={-1}
       className="spotter-overlay"
       role="dialog"
       aria-modal="true"
