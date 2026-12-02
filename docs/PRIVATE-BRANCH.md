@@ -93,8 +93,9 @@ Each provider group gets its own access code instead of the owner password:
 
 ```sh
 node scripts/licence.mjs add --id acme-2027a --provider "Acme Physio" \
-  --cohort "Spring 2027" --expires 2027-06-30 --seats 80 \
+  --cohort "Spring 2027" --months 1 --seats 60 \
   --brand-accent "#3366aa"            # prints the code once: acme-2027a.XXXX-XXXX-XXXX-XXXX
+node scripts/licence.mjs renew --id acme-2027a   # after a payment: +1 month (--months 12 for a year)
 node scripts/licence.mjs list
 node scripts/licence.mjs rotate --id acme-2027a   # new code, old sessions end
 node scripts/licence.mjs revoke --id acme-2027a   # sessions end on the next request

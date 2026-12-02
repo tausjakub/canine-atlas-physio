@@ -65,6 +65,7 @@ const views = [
   { name: 'exam-day', query: 'view=exam-day' },
   { name: 'practical', query: 'view=practical' },
   { name: 'sims', query: 'view=sims' },
+  { name: 'providers', query: 'view=providers' },
 ].filter((v) => !opt('views') || opt('views').split(',').includes(v.name));
 
 mkdirSync(outDir, { recursive: true });

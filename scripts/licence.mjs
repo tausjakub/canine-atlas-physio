@@ -1,10 +1,12 @@
-// Issue and manage cohort licences for the gated edition (see
-// docs/BUSINESS-MODEL.md). Licences live in the ignored .env.private.local as
-// ATLAS_LICENCES (one JSON line); only salted verifiers are stored, and a new
-// access code is printed once.
+// Issue and manage cohort subscriptions for the gated edition (see
+// docs/BUSINESS-MODEL.md). A subscription is a licence whose end date is the
+// paid-through date; `renew` extends it after each payment. Licences live in
+// the ignored .env.private.local as ATLAS_LICENCES (one JSON line); only
+// salted verifiers are stored, and a new access code is printed once.
 //   node scripts/licence.mjs add --id acme-2027a --provider "Acme Physio" \
-//        --cohort "Spring 2027" --expires 2027-06-30 [--seats 80] \
+//        --cohort "Spring 2027" --months 1 (or --expires 2027-06-30) [--seats 60] \
 //        [--brand-name "Acme Physio"] [--brand-accent #3366aa] [--brand-logo /brand/acme.png]
+//   node scripts/licence.mjs renew --id acme-2027a [--months 12]  (after a payment; default 1)
 //   node scripts/licence.mjs list
 //   node scripts/licence.mjs revoke --id acme-2027a
 //   node scripts/licence.mjs rotate --id acme-2027a     (new code, old one stops)
@@ -49,6 +51,20 @@ const secret = () => {
     .join('')
     .replace(/(.{4})(?!$)/g, '$1-');
 };
+// Calendar months, clamped to the last day (Jan 31 + 1 month = Feb 28).
+const addMonths = (iso, n) => {
+  const [y, m, d] = iso.split('-').map(Number),
+    last = new Date(Date.UTC(y, m - 1 + n + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m - 1 + n, Math.min(d, last)))
+    .toISOString()
+    .slice(0, 10);
+};
+const today = () => new Date().toISOString().slice(0, 10);
+const months = () => {
+  const n = opt('months') ?? '1';
+  if (!/^([1-9]|1[0-2])$/.test(n)) fail('--months: 1 to 12');
+  return Number(n);
+};
 const find = (id) =>
   list.find((l) => l.id === id) ?? fail(`No licence with id "${id}".`);
 const issue = async (licence) => {
@@ -60,7 +76,7 @@ const issue = async (licence) => {
 if (command === 'add') {
   const id = opt('id'),
     provider = opt('provider'),
-    expires = opt('expires'),
+    expires = opt('expires') ?? addMonths(today(), months()),
     seats = opt('seats');
   if (!/^[a-z0-9][a-z0-9-]{1,39}$/.test(id ?? ''))
     fail('--id: 2-40 lowercase letters, digits and hyphens, e.g. acme-2027a');
@@ -99,6 +115,15 @@ if (command === 'add') {
   console.log(
     `Access code (shown once, give it to the provider):\n\n  ${code}\n`,
   );
+} else if (command === 'renew') {
+  const licence = find(opt('id'));
+  if (licence.revoked) fail(`${licence.id} is revoked; add a new licence.`);
+  // From the current end while it runs, from today once it has lapsed, so
+  // paid time is neither lost nor given twice.
+  const from = licence.expires >= today() ? licence.expires : today();
+  licence.expires = addMonths(from, months());
+  save();
+  console.log(`Renewed ${licence.id} to ${licence.expires}; same access code.`);
 } else if (command === 'rotate') {
   const licence = find(opt('id'));
   const code = await issue(licence);
@@ -131,6 +156,6 @@ if (command === 'add') {
   process.stdout.write(JSON.stringify(list));
 } else {
   fail(
-    'Usage: node scripts/licence.mjs add|list|revoke|rotate|export (see the header of this file)',
+    'Usage: node scripts/licence.mjs add|renew|list|revoke|rotate|export (see the header of this file)',
   );
 }

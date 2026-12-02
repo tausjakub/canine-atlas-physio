@@ -394,6 +394,72 @@ assert(workflow.includes('build:private'));
     503,
   );
 }
+{
+  // Subscriptions: `licence.mjs renew` extends the paid-through date.
+  const { execFileSync } = await import('node:child_process'),
+    os = await import('node:os'),
+    path = await import('node:path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-licence-')),
+    script = path.resolve('scripts/licence.mjs'),
+    run = (...args) =>
+      execFileSync(process.execPath, [script, ...args], {
+        cwd: dir,
+        encoding: 'utf8',
+        stdio: 'pipe',
+      }),
+    stored = () =>
+      JSON.parse(
+        fs
+          .readFileSync(path.join(dir, '.env.private.local'), 'utf8')
+          .match(/^ATLAS_LICENCES=(.*)$/m)[1],
+      );
+  const addMonths = (n) => {
+    const d = new Date();
+    d.setUTCMonth(d.getUTCMonth() + n);
+    return d.toISOString().slice(0, 10);
+  };
+  try {
+    const nextYear = new Date().getUTCFullYear() + 1;
+    run(
+      'add',
+      '--id',
+      'sub-a',
+      '--provider',
+      'A',
+      '--expires',
+      `${nextYear}-01-31`,
+    );
+    run('renew', '--id', 'sub-a');
+    assert.equal(stored()[0].expires, `${nextYear}-02-28`, 'Month end clamps');
+    run('renew', '--id', 'sub-a', '--months', '12');
+    assert.equal(stored()[0].expires, `${nextYear + 1}-02-28`);
+    // A lapsed subscription restarts from today, not from its old end.
+    const file = path.join(dir, '.env.private.local'),
+      text = fs.readFileSync(file, 'utf8');
+    fs.writeFileSync(
+      file,
+      text.replace(/"expires":"[^"]+"/, '"expires":"2020-01-15"'),
+    );
+    run('renew', '--id', 'sub-a');
+    const now = new Date().getUTCDate();
+    if (now <= 28) assert.equal(stored()[0].expires, addMonths(1));
+    run('add', '--id', 'sub-b', '--provider', 'B');
+    if (now <= 28)
+      assert.equal(
+        stored()[1].expires,
+        addMonths(1),
+        'Default term is one month',
+      );
+    assert.throws(
+      () => run('renew', '--id', 'sub-b', '--months', '13'),
+      /1 to 12/,
+    );
+    run('revoke', '--id', 'sub-b');
+    assert.throws(() => run('renew', '--id', 'sub-b'), /is revoked/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
 console.log(
-  'PASS: fail-closed auth, no pre-login assets, password verification, signed secure sessions, expiry/rotation/tampering, safe redirects, CSRF origins, body limit, login throttling, logout, private deployment routing, anonymous results endpoint, cohort licences (codes, end dates, revocation, rotation, seats, branding, per-cohort results).',
+  'PASS: fail-closed auth, no pre-login assets, password verification, signed secure sessions, expiry/rotation/tampering, safe redirects, CSRF origins, body limit, login throttling, logout, private deployment routing, anonymous results endpoint, cohort licences (codes, end dates, revocation, rotation, seats, branding, per-cohort results), subscription renewals.',
 );

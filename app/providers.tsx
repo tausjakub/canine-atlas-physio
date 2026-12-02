@@ -1,5 +1,5 @@
 'use client';
-// "For course providers": the plans from docs/BUSINESS-MODEL.md, shown in the
+// "For course providers": the monthly plans from docs/BUSINESS-MODEL.md, shown in the
 // public demo only (?view=providers). The request button appears when the
 // build sets ATLAS_SALES_CONTACT (an e-mail address or an https link).
 import { ArrowUpRight, Check } from 'lucide-react';
@@ -21,7 +21,6 @@ export function contactHref(contact: string | undefined, cs: boolean) {
 type Plan = {
   name: string;
   price: string;
-  term: string;
   seats: string;
   points: string[];
 };
@@ -50,35 +49,32 @@ export default function Providers({ language }: { language: Language }) {
   ];
   const plans: Plan[] = [
     {
-      name: e('Cohort S', 'Skupina S'),
-      price: '4 900 Kč',
-      term: e('6 months', '6 měsíců'),
-      seats: e('up to 15 students', 'až 15 studentů'),
+      name: e('Small group', 'Malá skupina'),
+      price: '390 Kč',
+      seats: e('up to 10 students', 'až 10 studentů'),
       points: [...shared, e('E-mail support', 'Podpora e-mailem')],
     },
     {
-      name: e('Cohort M', 'Skupina M'),
-      price: '9 900 Kč',
-      term: e('12 months', '12 měsíců'),
-      seats: e('up to 40 students', 'až 40 studentů'),
+      name: e('Course', 'Kurz'),
+      price: '790 Kč',
+      seats: e('up to 30 students', 'až 30 studentů'),
       points: [
         ...shared,
         e('E-mail support and onboarding guide', 'Podpora a průvodce startem'),
       ],
     },
     {
-      name: e('Institution', 'Instituce'),
-      price: '24 900 Kč',
-      term: e('12 months', '12 měsíců'),
+      name: e('School', 'Škola'),
+      price: '1 490 Kč',
       seats: e(
-        'unlimited groups, up to 150 students',
-        'neomezeně skupin, až 150 studentů',
+        'up to 100 students in several groups',
+        'až 100 studentů v několika skupinách',
       ),
       points: [
         ...shared,
         e(
-          'One custom topic module a year',
-          'Jeden vlastní tematický modul ročně',
+          'A separate code for each group',
+          'Samostatný kód pro každou skupinu',
         ),
         e('Live onboarding session', 'Úvodní online školení'),
       ],
@@ -97,8 +93,8 @@ export default function Providers({ language }: { language: Language }) {
       </h1>
       <p className="muted">
         {e(
-          'Everything in this demo stays free. Courses preparing for qualification 43-001-R and similar programmes can license a private, branded copy for each group, with access codes and an anonymous class dashboard.',
-          'Vše v této ukázce zůstává zdarma. Kurzy připravující na kvalifikaci 43-001-R a podobné programy si mohou pro každou skupinu pořídit soukromou kopii s vlastním označením, přístupovými kódy a anonymním přehledem skupiny.',
+          'Everything in this demo stays free. Courses preparing for qualification 43-001-R and similar programmes can subscribe to a private, branded copy for each group, month by month, with access codes and an anonymous class dashboard.',
+          'Vše v této ukázce zůstává zdarma. Kurzy připravující na kvalifikaci 43-001-R a podobné programy si mohou pro každou skupinu měsíčně předplatit soukromou kopii s vlastním označením, přístupovými kódy a anonymním přehledem skupiny.',
         )}
       </p>
       <div className="provider-plans">
@@ -106,11 +102,10 @@ export default function Providers({ language }: { language: Language }) {
           <article key={p.name}>
             <h2>{p.name}</h2>
             <p className="provider-price">
-              {p.price} <small>{e('excl. VAT', 'bez DPH')}</small>
+              {p.price}{' '}
+              <small>{e('a month, excl. VAT', 'měsíčně, bez DPH')}</small>
             </p>
-            <p className="muted">
-              {p.term} · {p.seats}
-            </p>
+            <p className="muted">{p.seats}</p>
             <ul>
               {p.points.map((x) => (
                 <li key={x}>
@@ -123,8 +118,8 @@ export default function Providers({ language }: { language: Language }) {
       </div>
       <p className="muted">
         {e(
-          'Indicative prices. A seat is one device; each student gets two. Add-ons: custom topic module 6 000 Kč, live onboarding 2 500 Kč. A free 30-day pilot with five seats is available for instructors.',
-          'Orientační ceny. Místo je jedno zařízení, každý student má dvě. Doplňky: vlastní tematický modul 6 000 Kč, online školení 2 500 Kč. Pro lektory je k dispozici bezplatný 30denní pilot s pěti místy.',
+          'Indicative prices. Monthly subscription, cancel any time: access runs to the end of the paid month, so a course pays only while it runs. Paying for a year gives 12 months for the price of 10. Each student can use two devices. Instructors can try a free 30-day pilot for five students.',
+          'Orientační ceny. Měsíční předplatné, lze kdykoli zrušit: přístup platí do konce zaplaceného měsíce, takže kurz platí jen po dobu, kdy běží. Při roční platbě je 12 měsíců za cenu 10. Každý student může používat dvě zařízení. Lektoři si mohou zdarma vyzkoušet 30denní pilot pro pět studentů.',
         )}
       </p>
       {href && (
@@ -134,7 +129,10 @@ export default function Providers({ language }: { language: Language }) {
           target="_blank"
           rel="noreferrer"
         >
-          {e('Request a licence or a pilot', 'Požádat o licenci nebo pilot')}{' '}
+          {e(
+            'Request a subscription or a pilot',
+            'Požádat o předplatné nebo pilot',
+          )}{' '}
           <ArrowUpRight size={16} />
         </a>
       )}
